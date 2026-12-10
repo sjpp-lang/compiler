@@ -1,0 +1,20 @@
+{
+  "name": "sjpp-compiler",
+  "version": "0.0.0",
+  "description": "compiler for sjp++",
+  "homepage": "https://github.com/sjpp-lang/compiler#readme",
+  "bugs": {
+    "url": "https://github.com/sjpp-lang/compiler/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sjpp-lang/compiler.git"
+  },
+  "license": "MIT",
+  "author": "sjpp-team",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests.js"
+  }
+}
