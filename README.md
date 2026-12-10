@@ -1,4 +1,3 @@
-<p align="center">
-	<img src="icon.png"/>
-</p>
-# SJP++ compiler
+<img align="center" src="icon.png"/>
+
+SJP++ compiler
