@@ -1,1 +1,2 @@
-# compiler
+[[icon.png]]
+# SJP++ compiler
