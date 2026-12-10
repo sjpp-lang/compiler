@@ -7,3 +7,8 @@ const sysLib = {
 const systemLib = (name) => {
     return sysLib[name]
 }
+
+export {
+    sysLib,
+    systemLib
+}
