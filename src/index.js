@@ -1,5 +1,7 @@
 import { systemLib } from "./libs.js"
 
-const compiler = {}
+class compiler {
+  constructor (settings) {}
+}
 
 export default compiler
