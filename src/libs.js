@@ -1,7 +1,7 @@
 import ConsoleSJPP from "./libs/console.js"
 
 const sysLib = {
-    "consoleLog": ConsoleSJPP
+    "console": ConsoleSJPP
 }
 
 const systemLib = (name) => {
