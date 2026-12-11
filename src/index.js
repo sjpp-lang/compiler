@@ -81,7 +81,7 @@ class compiler {
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
             const typeCode = type === null ? "null" : `"${type}"`
-            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? ${typeCode}; const __val = __applyType(__unwrap(__v), __t); variables[${JSON.stringify(node.name)}] = { type: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? ${typeCode}; const __val = __applyType(__unwrap(__v), __t); variables[${JSON.stringify(node.name)}] = { type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
@@ -90,7 +90,7 @@ class compiler {
             return (
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
-                `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? variables[${name}].type; const __val = __applyType(__unwrap(__v), __t); variables[${name}] = { type: __t, value: __val, createdAt: new Date(Date.now()), constat: variables[${name}].constat }; })();\n`
+                `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = variables[${name}].defType ?? __wt; const __val = __applyType(__unwrap(__v), __t); variables[${name}] = { type: __t, defType: variables[${name}].defType, value: __val, createdAt: variables[${name}].createdAt, constat: variables[${name}].constat }; })();\n`
             )
         }
 
@@ -100,7 +100,7 @@ class compiler {
             return (
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
-                `variables[${name}] = { type: variables[${name}].type, value: __applyType(variables[${name}].value ${delta}, variables[${name}].type), createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+                `variables[${name}] = { type: variables[${name}].type, defType: variables[${name}].defType, value: __applyType(variables[${name}].value ${delta}, variables[${name}].type), createdAt: variables[${name}].createdAt, constat: variables[${name}].constat };\n`
             )
         }
 
@@ -170,7 +170,7 @@ class compiler {
 
         if (node.type === "func-create") {
             const paramsCode = node.params
-                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
@@ -247,7 +247,7 @@ const __arith = (op, l, r) => {
     if (bits > 0) return { type: "int" + bits, value: __clampNum(res, bits) };
     return res;
 };
-let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
+let variables = {}; /* Example: { "abc": { type: "int", defType: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
 let events = {};
 const __rawLibs = globalThis.__sjppLibs || {};
