@@ -141,6 +141,14 @@ class compiler {
             return code
         }
 
+        if (node.type === "for") {
+            const initCode = node.init.map(stmt => this.compileStatement(stmt)).join("")
+            const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
+            const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
+            const condLine = node.cond === null ? "" : `if (!(${this.compileValue(node.cond)})) break;\n`
+            return `${initCode}for (;;) {\n${condLine}${bodyCode}${actionCode}}\n`
+        }
+
         if (node.type === "func-create") {
             const paramsCode = node.params
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: null, value: args[${idx}], createdAt: new Date(Date.now()), constat: false };`)
