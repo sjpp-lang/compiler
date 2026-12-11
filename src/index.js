@@ -58,7 +58,7 @@ class compiler {
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
             const r = this.compileValue(valueToken.right)
-            const op = valueToken.op === "==" ? "==" : valueToken.op === "!=" ? "!==" : valueToken.op
+            const op = valueToken.op === "!=" ? "!==" : valueToken.op
             return `(${l} ${op} ${r})`
         }
         if (valueToken.type === "UNARY_MINUS") {
@@ -96,6 +96,25 @@ class compiler {
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
                 `variables[${name}] = { type: variables[${name}].type, value: variables[${name}].value ${delta}, createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+            )
+        }
+
+        if (node.type === "event-create") {
+            const eventName = JSON.stringify(node.name)
+            const body = node.body
+                .map(stmt => this.compileStatement(stmt))
+                .join("")
+            return (
+                `events[${eventName}] = events[${eventName}] || [];\n` +
+                `events[${eventName}].push(() => {\n${body}});\n`
+            )
+        }
+
+        if (node.type === "send") {
+            const eventName = JSON.stringify(node.name)
+            return (
+                `if (events[${eventName}] === undefined || events[${eventName}].length === 0) throw new Error("EventError: no handlers for event ${node.name}");\n` +
+                `events[${eventName}].forEach(h => h());\n`
             )
         }
 
@@ -148,6 +167,7 @@ class compiler {
 SJP++ is new programming language. */
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
+let events = {};
         `
         for (let i = 0; i < parsed.length; i++) {
             result += this.compileStatement(parsed[i])
