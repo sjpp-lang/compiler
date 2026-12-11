@@ -209,7 +209,7 @@ SJP++ is new programming language. */
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
 let events = {};
-const __rawLibs = globalThis.__sjpLibs || {};
+const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
 for (const name in __rawLibs) {
     const mod = __rawLibs[name]
@@ -220,6 +220,12 @@ for (const name in __rawLibs) {
             result += this.compileStatement(parsed[i])
         }
         return result
+    }
+
+    exec (parsed) {
+        const compiled = this.compile(parsed)
+        globalThis.__sjppLibs = sysLib
+        new Function(compiled)()
     }
 }
 
