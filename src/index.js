@@ -1,8 +1,76 @@
 import { systemLib } from "./libs.js"
 
+const typeMap = {
+    "universal": null,
+    "const": null,
+    "int4": "int4",
+    "int8": "int8",
+    "int16": "int16",
+    "int24": "int24",
+    "int32": "int32",
+    "int40": "int40",
+    "int48": "int48",
+    "int56": "int56",
+    "int64": "int64",
+    "char": "str8",
+    "str": "str",
+    "str8": "str8",
+    "str16": "str16",
+    "str24": "str24",
+    "str32": "str32",
+    "str40": "str40",
+    "str48": "str48",
+    "str56": "str56",
+    "str64": "str64",
+    "bool": "bool",
+    "list": "list",
+    "object": "object",
+    "file": "file",
+    "image": "image",
+    "sound": "sound",
+    "base64": "base64",
+    "array": "list"
+}
+
 class compiler {
     constructor (settings) {
         this.settings = settings
+    }
+
+    compileValue (valueToken) {
+        if (valueToken.type === "STRING" || valueToken.type === "CHAR") {
+            return JSON.stringify(valueToken.value)
+        }
+        return valueToken.value
+    }
+
+    compileStatement (node) {
+        if (node.type === "var-create") {
+            const type = typeMap[node.prefix]
+            if (type === undefined) {
+                throw new Error(`CompilerError: unknown type "${node.prefix}"`)
+            }
+            const value = this.compileValue(node.value)
+            const constat = node.prefix === "const" ? "true" : "false"
+            const typeCode = type === null ? "null" : `"${type}"`
+            return `variables[${JSON.stringify(node.name)}] = { type: ${typeCode}, value: ${value}, createdAt: new Date(Date.now()), constat: ${constat} };\n`
+        }
+
+        if (node.type === "func-create") {
+            const paramsCode = node.params
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: null, value: args[${idx}], createdAt: new Date(Date.now()), constat: false };`)
+                .join("\n")
+            const body = node.body
+                .map(stmt => this.compileStatement(stmt))
+                .join("")
+            return `functions[${JSON.stringify(node.name)}] = (args) => {\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
+        }
+
+        if (node.type === "import") {
+            return "" // чуть позже будет добавлено
+        }
+
+        throw new Error(`CompilerError: unknown node type: ${node.type}`)
     }
 
     compile (parsed) {
@@ -13,105 +81,12 @@ class compiler {
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
+let functions = {};
         `
-        for(let i = 0; i < parsed.length; i++) {
-            const token = parsed[i]
-            if (token.type === "var-create") {
-                switch (token.prefix) {
-                    case "universal":
-                        result += `variables["${token.name}"] = { type: null, value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }` // type = null значит не зависит от конкретного типа
-                        break
-                    case "const":
-                        result += `variables["${token.name}"] = { type: null, value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: true }`
-                        break
-                    case "int4":
-                        result += `variables["${token.name}"] = { type: "int4", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int8":
-                        result += `variables["${token.name}"] = { type: "int8", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int16":
-                        result += `variables["${token.name}"] = { type: "int16", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int24":
-                        result += `variables["${token.name}"] = { type: "int24", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int32":
-                        result += `variables["${token.name}"] = { type: "int32", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int40":
-                        result += `variables["${token.name}"] = { type: "int40", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int48":
-                        result += `variables["${token.name}"] = { type: "int48", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int56":
-                        result += `variables["${token.name}"] = { type: "int56", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "int64":
-                        result += `variables["${token.name}"] = { type: "int64", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "char":
-                        result += `variables["${token.name}"] = { type: "str8", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str":
-                        result += `variables["${token.name}"] = { type: "str", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str8":
-                        result += `variables["${token.name}"] = { type: "str8", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str16":
-                        result += `variables["${token.name}"] = { type: "str16", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str24":
-                        result += `variables["${token.name}"] = { type: "str24", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str32":
-                        result += `variables["${token.name}"] = { type: "str32", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str40":
-                        result += `variables["${token.name}"] = { type: "str40", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str48":
-                        result += `variables["${token.name}"] = { type: "str48", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str56":
-                        result += `variables["${token.name}"] = { type: "str56", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "str64":
-                        result += `variables["${token.name}"] = { type: "str64", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "bool":
-                        result += `variables["${token.name}"] = { type: "bool", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "list":
-                        result += `variables["${token.name}"] = { type: "list", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "object":
-                        result += `variables["${token.name}"] = { type: "object", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "file":
-                        result += `variables["${token.name}"] = { type: "file", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "image":
-                        result += `variables["${token.name}"] = { type: "image", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "sound":
-                        result += `variables["${token.name}"] = { type: "sound", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "base64":
-                        result += `variables["${token.name}"] = { type: "base64", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                    case "array":
-                        result += `variables["${token.name}"] = { type: "list", value: ${token.value.value}, createdAt: new Date(${Date.now()}), constat: false }`
-                        break
-                }
-            } else if (token.type === "import") {
-                // чуть позже будет добавлено
-            } else if (token.type === "func-create") {
-                // чуть позже будет добавлено
-            }
+        for (let i = 0; i < parsed.length; i++) {
+            result += this.compileStatement(parsed[i])
         }
+        return result
     }
 }
 
