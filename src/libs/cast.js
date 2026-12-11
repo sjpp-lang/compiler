@@ -11,25 +11,57 @@ const CastSJPP = class {
     constructor (settings = {}) {
         this.settings = settings
         this.functions = {
-            "str": (v) => String(v),
-            "num": (v) => Number(v),
-            "int": (v) => Number(v),
-            "bool": (v) => Boolean(v),
+            "str": (v) => {
+                return { type: "str", value: String(v) }
+            },
+            "num": (v) => {
+                return { type: "int", value: Number(v) }
+            },
+            "int": (v) => {
+                return { type: "int", value: Number(v) }
+            },
+            "bool": (v) => {
+                return { type: "bool", value: Boolean(v) }
+            },
             "base64": (v) => {
                 const s = String(v)
-                if (typeof Buffer !== "undefined") return Buffer.from(s).toString("base64")
-                if (typeof btoa !== "undefined") return btoa(unescape(encodeURIComponent(s)))
-                throw new Error("CastError: base64 is not supported in this environment")
+                let encoded
+                if (typeof Buffer !== "undefined") {
+                    encoded = Buffer.from(s).toString("base64")
+                } else if (typeof btoa !== "undefined") {
+                    encoded = btoa(unescape(encodeURIComponent(s)))
+                } else {
+                    throw new Error("CastError: base64 is not supported in this environment")
+                }
+                return { type: "base64", value: encoded }
             },
-            "int4": (v) => clampBits(v, 4),
-            "int8": (v) => clampBits(v, 8),
-            "int16": (v) => clampBits(v, 16),
-            "int24": (v) => clampBits(v, 24),
-            "int32": (v) => clampBits(v, 32),
-            "int40": (v) => clampBits(v, 40),
-            "int48": (v) => clampBits(v, 48),
-            "int56": (v) => clampBits(v, 56),
-            "int64": (v) => clampBits(v, 64)
+            "int4": (v) => {
+                return { type: "int4", value: clampBits(v, 4) }
+            },
+            "int8": (v) => {
+                return { type: "int8", value: clampBits(v, 8) }
+            },
+            "int16": (v) => {
+                return { type: "int16", value: clampBits(v, 16) }
+            },
+            "int24": (v) => {
+                return { type: "int24", value: clampBits(v, 24) }
+            },
+            "int32": (v) => {
+                return { type: "int32", value: clampBits(v, 32) }
+            },
+            "int40": (v) => {
+                return { type: "int40", value: clampBits(v, 40) }
+            },
+            "int48": (v) => {
+                return { type: "int48", value: clampBits(v, 48) }
+            },
+            "int56": (v) => {
+                return { type: "int56", value: clampBits(v, 56) }
+            },
+            "int64": (v) => {
+                return { type: "int64", value: clampBits(v, 64) }
+            }
         }
     }
 }

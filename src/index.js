@@ -54,7 +54,7 @@ class compiler {
         }
         if (valueToken.type === "FUNC_CALL") {
             const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
-            return `functions[${JSON.stringify(valueToken.name)}](${args})`
+            return `__unwrap(functions[${JSON.stringify(valueToken.name)}](${args}))` /* CHANGE */
         }
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
@@ -80,7 +80,7 @@ class compiler {
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
             const typeCode = type === null ? "null" : `"${type}"`
-            return `variables[${JSON.stringify(node.name)}] = { type: ${typeCode}, value: ${value}, createdAt: new Date(Date.now()), constat: ${constat} };\n`
+            return `(() => { /* CHANGE */ const __v = ${value}; const __t = __typeOf(__v) ?? ${typeCode}; variables[${JSON.stringify(node.name)}] = { type: __t, value: __unwrap(__v), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
@@ -89,7 +89,7 @@ class compiler {
             return (
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
-                `variables[${name}] = { type: variables[${name}].type, value: ${value}, createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+                `(() => { /* CHANGE */ const __v = ${value}; const __t = __typeOf(__v) ?? variables[${name}].type; variables[${name}] = { type: __t, value: __unwrap(__v), createdAt: new Date(Date.now()), constat: variables[${name}].constat }; })();\n`
             )
         }
 
@@ -169,7 +169,7 @@ class compiler {
 
         if (node.type === "func-create") {
             const paramsCode = node.params
-                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: null, value: args[${idx}], createdAt: new Date(Date.now()), constat: false };`)
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: __typeOf(args[${idx}]) ?? null, value: __unwrap(args[${idx}]), createdAt: new Date(Date.now()), constat: false };`) /* CHANGE */
                 .join("\n")
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
@@ -209,6 +209,9 @@ class compiler {
         let result = `
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
+const __isWrapped = (v) => v !== null && typeof v === "object" && Object.keys(v).length === 2 && "type" in v && "value" in v; /* CHANGE */
+const __unwrap = (v) => __isWrapped(v) ? v.value : v; /* CHANGE */
+const __typeOf = (v) => __isWrapped(v) ? v.type : null; /* CHANGE */
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
 let events = {};
