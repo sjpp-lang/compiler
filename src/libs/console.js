@@ -1,24 +1,26 @@
 const ConsoleSJPP = class {
-    constructor (settings) {
-        this.settings = settings
+    constructor (settings = {}) {
+        this.settings = {
+            enableConsole: settings.enableConsole !== false,
+            customConsole: settings.customConsole !== false ? settings.customConsole : null
+        }
         this.functions = {
-            "log": (l) => {
-                if (settings.enableConsole && !settings.customConsole) {
-                    console.log(...l)
-                }
+            "log": (...l) => {
+                if (!this.settings.enableConsole) return
+                if (this.settings.customConsole) return this.settings.customConsole.log(...l)
+                console.log(...l)
             },
-            "warn": (l) => {
-                if (settings.enableConsole && !settings.customConsole) {
-                    console.warn(...l)
-                }
+            "warn": (...l) => {
+                if (!this.settings.enableConsole) return
+                if (this.settings.customConsole) return this.settings.customConsole.warn(...l)
+                console.warn(...l)
             },
-            "error": (l) => {
-                if (settings.enableConsole && !settings.customConsole) {
-                    console.error(...l)
-                }
+            "error": (...l) => {
+                if (!this.settings.enableConsole) return
+                if (this.settings.customConsole) return this.settings.customConsole.error(...l)
+                console.error(...l)
             }
         }
-        this.types = {}
     }
 }
 
