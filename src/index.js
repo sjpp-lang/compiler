@@ -65,7 +65,8 @@ class compiler {
         }
 
         if (node.type === "func-call") {
-            return `${this.compileValue(node)};\n`
+            const call = this.compileValue({ type: "FUNC_CALL", name: node.name, args: node.args })
+            return `${call};\n`
         }
 
         if (node.type === "func-create") {
