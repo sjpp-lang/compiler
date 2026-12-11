@@ -211,7 +211,7 @@ class compiler {
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
 const __INT_BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64 };
-const __isWrapped = (v) => v !== null && typeof v === "object" && Object.keys(v).length === 2 && "type" in v && "value" in v;
+const __isWrapped = (v) => v !== null && typeof v === "object" && "type" in v && "value" in v;
 const __unwrap = (v) => __isWrapped(v) ? v.value : v;
 const __typeOf = (v) => __isWrapped(v) ? v.type : null;
 const __clampNum = (n, b) => {
