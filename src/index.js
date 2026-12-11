@@ -34,7 +34,7 @@ const typeMap = {
 }
 
 class compiler {
-    constructor (settings) {
+    constructor (settings = {}) {
         this.settings = settings
         this.libInstances = {}
     }
@@ -61,6 +61,9 @@ class compiler {
             const r = this.compileValue(valueToken.right)
             const op = valueToken.op === "!=" ? "!==" : valueToken.op
             return `(${l} ${op} ${r})`
+        }
+        if (valueToken.type === "NOT") {
+            return `(!${this.compileValue(valueToken.value)})`
         }
         if (valueToken.type === "UNARY_MINUS") {
             return `(-${this.compileValue(valueToken.value)})`
