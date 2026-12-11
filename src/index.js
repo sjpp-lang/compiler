@@ -42,6 +42,12 @@ class compiler {
         if (valueToken.type === "STRING" || valueToken.type === "CHAR") {
             return JSON.stringify(valueToken.value)
         }
+        if (valueToken.type === "TRUE") {
+            return "true"
+        }
+        if (valueToken.type === "FALSE") {
+            return "false"
+        }
         if (valueToken.type === "VARIABLE") {
             return `variables[${JSON.stringify(valueToken.value)}]?.value`
         }
@@ -50,7 +56,10 @@ class compiler {
             return `functions[${JSON.stringify(valueToken.name)}]([${args}])?.value`
         }
         if (valueToken.type === "MATH") {
-            return `(${this.compileValue(valueToken.left)} ${valueToken.op} ${this.compileValue(valueToken.right)})`
+            const l = this.compileValue(valueToken.left)
+            const r = this.compileValue(valueToken.right)
+            const op = valueToken.op === "==" ? "==" : valueToken.op === "!=" ? "!==" : valueToken.op
+            return `(${l} ${op} ${r})`
         }
         if (valueToken.type === "UNARY_MINUS") {
             return `(-${this.compileValue(valueToken.value)})`
@@ -100,6 +109,17 @@ class compiler {
                 return `return;\n`
             }
             return `return { value: ${this.compileValue(node.value)} };\n`
+        }
+
+        if (node.type === "if") {
+            const cond = this.compileValue(node.cond)
+            const thenCode = node.then.map(stmt => this.compileStatement(stmt)).join("")
+            let code = `if (${cond}) {\n${thenCode}}\n`
+            if (node.else !== null) {
+                const elseCode = node.else.map(stmt => this.compileStatement(stmt)).join("")
+                code += `else {\n${elseCode}}\n`
+            }
+            return code
         }
 
         if (node.type === "func-create") {
