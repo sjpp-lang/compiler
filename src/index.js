@@ -75,6 +75,13 @@ class compiler {
             return `${call};\n`
         }
 
+        if (node.type === "return") {
+            if (node.value === null) {
+                return `return;\n`
+            }
+            return `return { value: ${this.compileValue(node.value)} };\n`
+        }
+
         if (node.type === "func-create") {
             const paramsCode = node.params
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: null, value: args[${idx}], createdAt: new Date(Date.now()), constat: false };`)
