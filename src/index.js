@@ -80,6 +80,16 @@ class compiler {
             )
         }
 
+        if (node.type === "incdec") {
+            const name = JSON.stringify(node.name)
+            const delta = node.op === "++" ? "+ 1" : "- 1"
+            return (
+                `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
+                `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
+                `variables[${name}] = { type: variables[${name}].type, value: variables[${name}].value ${delta}, createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+            )
+        }
+
         if (node.type === "func-call") {
             const call = this.compileValue({ type: "FUNC_CALL", name: node.name, args: node.args })
             return `${call};\n`
