@@ -3,6 +3,7 @@ import { systemLib } from "./libs.js"
 const typeMap = {
     "universal": null,
     "const": null,
+    "int": "int",
     "int4": "int4",
     "int8": "int8",
     "int16": "int16",
