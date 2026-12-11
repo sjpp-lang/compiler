@@ -249,6 +249,7 @@ const __arith = (op, l, r) => {
 };
 let variables = {}; /* Example: { "abc": { type: "int", defType: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
+functions["__debug"] = (label, name) => console.log(label, variables[name]);
 let events = {};
 const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
