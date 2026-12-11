@@ -1,23 +1,23 @@
 const ConsoleSJPP = class {
     constructor (settings = {}) {
-        this.settings = {
+        const cfg = {
             enableConsole: settings.enableConsole !== false,
             customConsole: settings.customConsole || null
         }
         this.functions = {
             "log": (...l) => {
-                if (!this.settings.enableConsole) return
-                if (this.sttings.customConsole) return this.settings.customConsole.log(...l)
+                if (!cfg.enableConsole) return
+                if (cfg.customConsole) return cfg.customConsole.log(...l)
                 console.log(...l)
             },
             "warn": (...l) => {
-                if (!this.settings.enableConsole) return
-                if (this.settings.customConsole) return this.settings.customConsole.warn(...l)
+                if (!cfg.enableConsole) return
+                if (cfg.customConsole) return cfg.customConsole.warn(...l)
                 console.warn(...l)
             },
             "error": (...l) => {
-                if (!this.settings.enableConsole) return
-                if (this.settings.customConsole) return this.settings.customConsole.error(...l)
+                if (!cfg.enableConsole) return
+                if (cfg.customConsole) return cfg.customConsole.error(...l)
                 console.error(...l)
             }
         }
