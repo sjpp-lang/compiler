@@ -1,4 +1,4 @@
-import { systemLib } from "./libs.js"
+import { sysLib } from "./libs.js"
 
 const typeMap = {
     "universal": null,
@@ -36,6 +36,7 @@ const typeMap = {
 class compiler {
     constructor (settings) {
         this.settings = settings
+        this.libInstances = {}
     }
 
     compileValue (valueToken) {
@@ -53,7 +54,7 @@ class compiler {
         }
         if (valueToken.type === "FUNC_CALL") {
             const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
-            return `functions[${JSON.stringify(valueToken.name)}]([${args}])?.value`
+            return `functions[${JSON.stringify(valueToken.name)}]([${args}])`
         }
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
@@ -127,7 +128,7 @@ class compiler {
             if (node.value === null) {
                 return `return;\n`
             }
-            return `return { value: ${this.compileValue(node.value)} };\n`
+            return `return ${this.compileValue(node.value)};\n`
         }
 
         if (node.type === "if") {
@@ -174,7 +175,25 @@ class compiler {
         }
 
         if (node.type === "import") {
-            return "" // чуть позже будет добавлено
+            const raw = sysLib[node.module]
+            if (raw === undefined) {
+                throw new Error(`CompilerError: unknown module "${node.module}"`)
+            }
+            const isClass = typeof raw === "function"
+            if (isClass && this.libInstances[node.module] === undefined) {
+                this.libInstances[node.module] = new raw(this.settings)
+            }
+            const mod = isClass ? this.libInstances[node.module] : raw
+            const fns = mod.functions !== undefined ? mod.functions : mod
+            const fullName = node.as + "_"
+            return Object.keys(fns)
+                .map(fn => {
+                    const path = isClass
+                        ? `__libs[${JSON.stringify(node.module)}].functions[${JSON.stringify(fn)}]`
+                        : `__libs[${JSON.stringify(node.module)}][${JSON.stringify(fn)}]`
+                    return `functions[${JSON.stringify(fullName + fn)}] = ${path};\n`
+                })
+                .join("")
         }
 
         throw new Error(`CompilerError: unknown node type: ${node.type}`)
@@ -190,6 +209,12 @@ SJP++ is new programming language. */
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
 let events = {};
+const __rawLibs = globalThis.__sjpLibs || {};
+const __libs = {};
+for (const name in __rawLibs) {
+    const mod = __rawLibs[name]
+    __libs[name] = typeof mod === "function" ? new mod(${JSON.stringify(settings)}) : mod
+}
         `
         for (let i = 0; i < parsed.length; i++) {
             result += this.compileStatement(parsed[i])
