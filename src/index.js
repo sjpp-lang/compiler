@@ -70,6 +70,16 @@ class compiler {
             return `variables[${JSON.stringify(node.name)}] = { type: ${typeCode}, value: ${value}, createdAt: new Date(Date.now()), constat: ${constat} };\n`
         }
 
+        if (node.type === "assign") {
+            const name = JSON.stringify(node.name)
+            const value = this.compileValue(node.value)
+            return (
+                `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
+                `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
+                `variables[${name}] = { type: variables[${name}].type, value: ${value}, createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+            )
+        }
+
         if (node.type === "func-call") {
             const call = this.compileValue({ type: "FUNC_CALL", name: node.name, args: node.args })
             return `${call};\n`
