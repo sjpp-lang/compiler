@@ -50,23 +50,24 @@ class compiler {
             return "false"
         }
         if (valueToken.type === "VARIABLE") {
-            return `variables[${JSON.stringify(valueToken.value)}]?.value`
+            return `variables[${JSON.stringify(valueToken.value)}]`
         }
         if (valueToken.type === "FUNC_CALL") {
-            const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
-            return `__unwrap(functions[${JSON.stringify(valueToken.name)}](${args}))` /* CHANGE */
+            const args = valueToken.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `functions[${JSON.stringify(valueToken.name)}](${args})`
         }
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
             const r = this.compileValue(valueToken.right)
-            const op = valueToken.op === "!=" ? "!==" : valueToken.op
-            return `(${l} ${op} ${r})`
+            return `__arith(${JSON.stringify(valueToken.op)}, ${l}, ${r})`
         }
         if (valueToken.type === "NOT") {
-            return `(!${this.compileValue(valueToken.value)})`
+            return `(!__unwrap(${this.compileValue(valueToken.value)}))`
         }
         if (valueToken.type === "UNARY_MINUS") {
-            return `(-${this.compileValue(valueToken.value)})`
+            return `(-__unwrap(${this.compileValue(valueToken.value)}))`
         }
         return valueToken.value
     }
@@ -80,7 +81,7 @@ class compiler {
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
             const typeCode = type === null ? "null" : `"${type}"`
-            return `(() => { /* CHANGE */ const __v = ${value}; const __t = __typeOf(__v) ?? ${typeCode}; variables[${JSON.stringify(node.name)}] = { type: __t, value: __unwrap(__v), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? ${typeCode}; const __val = __applyType(__unwrap(__v), __t); variables[${JSON.stringify(node.name)}] = { type: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
@@ -89,7 +90,7 @@ class compiler {
             return (
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
-                `(() => { /* CHANGE */ const __v = ${value}; const __t = __typeOf(__v) ?? variables[${name}].type; variables[${name}] = { type: __t, value: __unwrap(__v), createdAt: new Date(Date.now()), constat: variables[${name}].constat }; })();\n`
+                `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? variables[${name}].type; const __val = __applyType(__unwrap(__v), __t); variables[${name}] = { type: __t, value: __val, createdAt: new Date(Date.now()), constat: variables[${name}].constat }; })();\n`
             )
         }
 
@@ -99,7 +100,7 @@ class compiler {
             return (
                 `if (variables[${name}] === undefined) throw new Error("NameError: variable ${node.name} is not defined");\n` +
                 `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}");\n` +
-                `variables[${name}] = { type: variables[${name}].type, value: variables[${name}].value ${delta}, createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
+                `variables[${name}] = { type: variables[${name}].type, value: __applyType(variables[${name}].value ${delta}, variables[${name}].type), createdAt: new Date(Date.now()), constat: variables[${name}].constat };\n`
             )
         }
 
@@ -137,7 +138,7 @@ class compiler {
         if (node.type === "if") {
             const cond = this.compileValue(node.cond)
             const thenCode = node.then.map(stmt => this.compileStatement(stmt)).join("")
-            let code = `if (${cond}) {\n${thenCode}}\n`
+            let code = `if (__unwrap(${cond})) {\n${thenCode}}\n`
             if (node.else !== null) {
                 const elseCode = node.else.map(stmt => this.compileStatement(stmt)).join("")
                 code += `else {\n${elseCode}}\n`
@@ -149,13 +150,13 @@ class compiler {
             const initCode = node.init.map(stmt => this.compileStatement(stmt)).join("")
             const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            const condLine = node.cond === null ? "" : `if (!(${this.compileValue(node.cond)})) break;\n`
+            const condLine = node.cond === null ? "" : `if (!__unwrap(${this.compileValue(node.cond)})) break;\n`
             return `${initCode}for (;;) {\n${condLine}${bodyCode}${actionCode}}\n`
         }
 
         if (node.type === "while") {
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            const condExpr = node.cond === null ? "true" : `(${this.compileValue(node.cond)})`
+            const condExpr = node.cond === null ? "true" : `__unwrap(${this.compileValue(node.cond)})`
             return `while (${condExpr}) {\n${bodyCode}}\n`
         }
 
@@ -169,7 +170,7 @@ class compiler {
 
         if (node.type === "func-create") {
             const paramsCode = node.params
-                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: __typeOf(args[${idx}]) ?? null, value: __unwrap(args[${idx}]), createdAt: new Date(Date.now()), constat: false };`) /* CHANGE */
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
@@ -209,9 +210,43 @@ class compiler {
         let result = `
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
-const __isWrapped = (v) => v !== null && typeof v === "object" && Object.keys(v).length === 2 && "type" in v && "value" in v; /* CHANGE */
-const __unwrap = (v) => __isWrapped(v) ? v.value : v; /* CHANGE */
-const __typeOf = (v) => __isWrapped(v) ? v.type : null; /* CHANGE */
+const __INT_BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64 };
+const __isWrapped = (v) => v !== null && typeof v === "object" && Object.keys(v).length === 2 && "type" in v && "value" in v;
+const __unwrap = (v) => __isWrapped(v) ? v.value : v;
+const __typeOf = (v) => __isWrapped(v) ? v.type : null;
+const __clampNum = (n, b) => {
+    const max = 2 ** b - 1;
+    const num = Number(n);
+    if (Number.isNaN(num)) return 0;
+    if (num > max) return max;
+    if (num < 0) return 0;
+    return num;
+};
+const __applyType = (v, t) => (__INT_BITS[t] !== undefined ? __clampNum(v, __INT_BITS[t]) : v);
+const __arith = (op, l, r) => {
+    const lv = __unwrap(l);
+    const rv = __unwrap(r);
+    if (op === "==") return lv == rv;
+    if (op === "===") return lv === rv;
+    if (op === "!=") return lv !== rv;
+    if (op === "<") return lv < rv;
+    if (op === ">") return lv > rv;
+    if (op === "<=") return lv <= rv;
+    if (op === ">=") return lv >= rv;
+    if (op === "&&") return Boolean(lv) && Boolean(rv);
+    if (op === "||") return Boolean(lv) || Boolean(rv);
+    let res;
+    if (op === "+") res = lv + rv;
+    else if (op === "-") res = lv - rv;
+    else if (op === "*") res = lv * rv;
+    else if (op === "/") res = lv / rv;
+    else if (op === "%") res = lv % rv;
+    else if (op === "**") res = lv ** rv;
+    else throw new Error("CompilerError: unknown operator " + op);
+    const bits = Math.max(__INT_BITS[__typeOf(l)] || 0, __INT_BITS[__typeOf(r)] || 0);
+    if (bits > 0) return { type: "int" + bits, value: __clampNum(res, bits) };
+    return res;
+};
 let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdAt: Date.utc(2026,11,11,13,24), constat: false } } */
 let functions = {};
 let events = {};
