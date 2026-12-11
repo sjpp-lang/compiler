@@ -44,6 +44,10 @@ class compiler {
         if (valueToken.type === "VARIABLE") {
             return `variables[${JSON.stringify(valueToken.value)}]?.value`
         }
+        if (valueToken.type === "FUNC_CALL") {
+            const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
+            return `functions[${JSON.stringify(valueToken.name)}]([${args}])?.value`
+        }
         return valueToken.value
     }
 
@@ -57,6 +61,10 @@ class compiler {
             const constat = node.prefix === "const" ? "true" : "false"
             const typeCode = type === null ? "null" : `"${type}"`
             return `variables[${JSON.stringify(node.name)}] = { type: ${typeCode}, value: ${value}, createdAt: new Date(Date.now()), constat: ${constat} };\n`
+        }
+
+        if (node.type === "func-call") {
+            return `${this.compileValue(node)};\n`
         }
 
         if (node.type === "func-create") {
