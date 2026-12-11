@@ -149,6 +149,20 @@ class compiler {
             return `${initCode}for (;;) {\n${condLine}${bodyCode}${actionCode}}\n`
         }
 
+        if (node.type === "while") {
+            const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
+            const condExpr = node.cond === null ? "true" : `(${this.compileValue(node.cond)})`
+            return `while (${condExpr}) {\n${bodyCode}}\n`
+        }
+
+        if (node.type === "break") {
+            return `break;\n`
+        }
+
+        if (node.type === "continue") {
+            return `continue;\n`
+        }
+
         if (node.type === "func-create") {
             const paramsCode = node.params
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { type: null, value: args[${idx}], createdAt: new Date(Date.now()), constat: false };`)
