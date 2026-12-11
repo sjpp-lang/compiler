@@ -41,6 +41,9 @@ class compiler {
         if (valueToken.type === "STRING" || valueToken.type === "CHAR") {
             return JSON.stringify(valueToken.value)
         }
+        if (valueToken.type === "VARIABLE") {
+            return `variables[${JSON.stringify(valueToken.value)}]?.value`
+        }
         return valueToken.value
     }
 
