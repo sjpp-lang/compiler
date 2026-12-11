@@ -108,6 +108,8 @@ let variables = {}; /* Example: { "abc": { type: "int", value: "hello", createdA
                 }
             } else if (token.type === "import") {
                 // чуть позже будет добавлено
+            } else if (token.type === "func-create") {
+                // чуть позже будет добавлено
             }
         }
     }
