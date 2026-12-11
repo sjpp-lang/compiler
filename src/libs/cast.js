@@ -1,6 +1,6 @@
 const clampBits = (n, b) => {
     const max = 2 ** b - 1
-    const num = Math.trunc(Number(n))
+    const num = Number(n)
     if (Number.isNaN(num)) return 0
     if (num > max) return max
     if (num < 0) return 0
@@ -13,7 +13,7 @@ const CastSJPP = class {
         this.functions = {
             "str": (v) => String(v),
             "num": (v) => Number(v),
-            "int": (v) => Math.trunc(Number(v)),
+            "int": (v) => Number(v),
             "bool": (v) => Boolean(v),
             "base64": (v) => {
                 const s = String(v)
