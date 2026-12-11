@@ -1,6 +1,6 @@
 {
   "name": "sjpp-compiler",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "compiler for sjp++",
   "homepage": "https://github.com/sjpp-lang/compiler#readme",
   "bugs": {
