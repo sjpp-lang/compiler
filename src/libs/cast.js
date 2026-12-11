@@ -1,50 +1,35 @@
-const numToBits = (n, b) => {
-    return (n > 2**b-1) ? 2**b-1 : n
+const clampBits = (n, b) => {
+    const max = 2 ** b - 1
+    const num = Math.trunc(Number(n))
+    if (Number.isNaN(num)) return 0
+    if (num > max) return max
+    if (num < 0) return 0
+    return num
 }
 
 const CastSJPP = class {
     constructor (settings = {}) {
         this.settings = settings
         this.functions = {
-            "str": (v) => {
-                return { type: "str", value: v.toString() }
-            },
-            "num": (v) => {
-                return { type: "num", value: Number(v) }
-            },
-            "bool": (v) => {
-                return { type: "bool", value: Boolean(v) }
-            },
+            "str": (v) => String(v),
+            "num": (v) => Number(v),
+            "int": (v) => Math.trunc(Number(v)),
+            "bool": (v) => Boolean(v),
             "base64": (v) => {
-                return { type: "base64", value: v.toString("base64") }
+                const s = String(v)
+                if (typeof Buffer !== "undefined") return Buffer.from(s).toString("base64")
+                if (typeof btoa !== "undefined") return btoa(unescape(encodeURIComponent(s)))
+                throw new Error("CastError: base64 is not supported in this environment")
             },
-            "num4": (v) => {
-                return { type: "num", value: numToBits(Number(v), 4) }
-            },
-            "num8": (v) => {
-                return { type: "num", value: numToBits(Number(v), 8) }
-            },
-            "num16": (v) => {
-                return { type: "num", value: numToBits(Number(v), 16) }
-            },
-            "num24": (v) => {
-                return { type: "num", value: numToBits(Number(v), 24) }
-            },
-            "num32": (v) => {
-                return { type: "num", value: numToBits(Number(v), 32) }
-            },
-            "num40": (v) => {
-                return { type: "num", value: numToBits(Number(v), 40) }
-            },
-            "num48": (v) => {
-                return { type: "num", value: numToBits(Number(v), 48) }
-            },
-            "num56": (v) => {
-                return { type: "num", value: numToBits(Number(v), 56) }
-            },
-            "num64": (v) => {
-                return { type: "num", value: numToBits(Number(v), 64) }
-            }
+            "int4": (v) => clampBits(v, 4),
+            "int8": (v) => clampBits(v, 8),
+            "int16": (v) => clampBits(v, 16),
+            "int24": (v) => clampBits(v, 24),
+            "int32": (v) => clampBits(v, 32),
+            "int40": (v) => clampBits(v, 40),
+            "int48": (v) => clampBits(v, 48),
+            "int56": (v) => clampBits(v, 56),
+            "int64": (v) => clampBits(v, 64)
         }
     }
 }

@@ -2,12 +2,12 @@ const ConsoleSJPP = class {
     constructor (settings = {}) {
         this.settings = {
             enableConsole: settings.enableConsole !== false,
-            customConsole: settings.customConsole !== false ? settings.customConsole : null
+            customConsole: settings.customConsole || null
         }
         this.functions = {
             "log": (...l) => {
                 if (!this.settings.enableConsole) return
-                if (this.settings.customConsole) return this.settings.customConsole.log(...l)
+                if (this.sttings.customConsole) return this.settings.customConsole.log(...l)
                 console.log(...l)
             },
             "warn": (...l) => {

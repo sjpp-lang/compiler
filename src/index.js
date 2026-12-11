@@ -54,7 +54,7 @@ class compiler {
         }
         if (valueToken.type === "FUNC_CALL") {
             const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
-            return `functions[${JSON.stringify(valueToken.name)}]([${args}])`
+            return `functions[${JSON.stringify(valueToken.name)}](${args})`
         }
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
@@ -174,7 +174,7 @@ class compiler {
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            return `functions[${JSON.stringify(node.name)}] = (args) => {\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
+            return `functions[${JSON.stringify(node.name)}] = (...args) => {\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
         }
 
         if (node.type === "import") {
