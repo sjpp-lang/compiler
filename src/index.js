@@ -49,6 +49,12 @@ class compiler {
             const args = valueToken.args.map(a => this.compileValue(a)).join(", ")
             return `functions[${JSON.stringify(valueToken.name)}]([${args}])?.value`
         }
+        if (valueToken.type === "MATH") {
+            return `(${this.compileValue(valueToken.left)} ${valueToken.op} ${this.compileValue(valueToken.right)})`
+        }
+        if (valueToken.type === "UNARY_MINUS") {
+            return `(-${this.compileValue(valueToken.value)})`
+        }
         return valueToken.value
     }
 
