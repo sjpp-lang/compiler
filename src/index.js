@@ -77,7 +77,15 @@ class compiler {
         }
         if (valueToken.type === "OBJECT") {
             const props = valueToken.props
-                .map(p => `${JSON.stringify(p.key)}: ${this.compileValue(p.value)}`)
+                .map(p => {
+                    const compiled = this.compileValue(p.value)
+                    let staticType = null
+                    if (p.value.type === "TRUE" || p.value.type === "FALSE") staticType = "bool"
+                    else if (p.value.type === "STRING") staticType = "str"
+                    else if (p.value.type === "CHAR") staticType = "str8"
+                    else if (p.value.type === "NUMBER") staticType = "int"
+                    return `${JSON.stringify(p.key)}: __typed(${compiled}, ${JSON.stringify(staticType)})`
+                })
                 .join(", ")
             return `__mkObject({ ${props} })`
         }
@@ -245,8 +253,9 @@ const __INT_BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 4
 const __isWrapped = (v) => v !== null && typeof v === "object" && v.__sjpp === true;
 const __unwrap = (v) => __isWrapped(v) ? v.value : v;
 const __typeOf = (v) => __isWrapped(v) ? v.type : null;
-const __mkList = (items) => ({ __sjpp: true, type: "list", value: items });
-const __mkObject = (obj) => ({ __sjpp: true, type: "object", value: obj });
+const __typed = (v, t) => ({ __sjpp: true, type: t ?? __typeOf(v), value: __unwrap(v) });
+const __mkList = (items) => ({ __sjpp: true, type: "list", value: items.map(v => __unwrap(v)) });
+const __mkObject = (obj) => { const o = {}; for (const k in obj) o[k] = __unwrap(obj[k]); return { __sjpp: true, type: "object", value: o } };
 const __idx = (l, i) => {
     if (!Array.isArray(l)) throw new Error("TypeError: cannot index non-list value");
     const n = Math.trunc(Number(i));
