@@ -279,12 +279,10 @@ const __propSet = (o, k, v) => {
     o[k] = v;
 };
 const __clampNum = (n, b) => {
-    const max = 2 ** b - 1;
     const num = Number(n);
     if (Number.isNaN(num)) return 0;
-    if (num > max) return max;
-    if (num < 0) return 0;
-    return num;
+    const size = 2 ** b;
+    return ((num % size) + size) % size;
 };
 const __applyType = (v, t) => (__INT_BITS[t] !== undefined ? __clampNum(v, __INT_BITS[t]) : v);
 const __arith = (op, l, r) => {
