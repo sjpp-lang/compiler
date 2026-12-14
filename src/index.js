@@ -52,7 +52,29 @@ class compiler {
         if (valueToken.type === "VARIABLE") {
             return `variables[${JSON.stringify(valueToken.value)}]`
         }
+        if (valueToken.type === "PRE_INC" || valueToken.type === "PRE_DEC") {
+            const name = JSON.stringify(valueToken.name)
+            const delta = valueToken.type === "PRE_INC" ? "+ 1" : "- 1"
+            return (
+                `(() => { ` +
+                `if (variables[${name}] === undefined) throw new Error("NameError: variable ${valueToken.name} is not defined"); ` +
+                `if (variables[${name}].constat === true) throw new Error("ConstError: cannot assign to constant ${valueToken.name}"); ` +
+                `variables[${name}] = { __sjpp: true, type: variables[${name}].type, defType: variables[${name}].defType, value: __applyType(variables[${name}].value ${delta}, variables[${name}].type), createdAt: variables[${name}].createdAt, constat: variables[${name}].constat }; ` +
+                `return __unwrap(variables[${name}].value); ` +
+                `})()`
+            )
+        }
         if (valueToken.type === "FUNC_CALL") {
+            if (valueToken.name === "typeof") {
+                const arg = valueToken.args[0]
+                if (arg === undefined) {
+                    return `functions["typeof"](undefined)`
+                }
+                const compiled = arg.type === "VARIABLE"
+                    ? `variables[${JSON.stringify(arg.value)}]`
+                    : `__unwrap(${this.compileValue(arg)})`
+                return `functions["typeof"](${compiled})`
+            }
             const args = valueToken.args
                 .map(a => `__unwrap(${this.compileValue(a)})`)
                 .join(", ")
@@ -312,6 +334,15 @@ const __arith = (op, l, r) => {
 let variables = {};
 let functions = {};
 let events = {};
+functions["typeof"] = (v) => {
+    if (v === undefined) throw new Error("NameError: variable is not defined");
+    if (__isWrapped(v)) return v.type;
+    if (Array.isArray(v)) return "list";
+    if (typeof v === "number") return "int";
+    if (typeof v === "string") return "str";
+    if (typeof v === "boolean") return "bool";
+    return null;
+};
 const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
 for (const name in __rawLibs) {
