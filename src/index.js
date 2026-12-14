@@ -66,14 +66,10 @@ class compiler {
         }
         if (valueToken.type === "FUNC_CALL") {
             if (valueToken.name === "typeof") {
-                const arg = valueToken.args[0]
-                if (arg === undefined) {
-                    return `functions["typeof"](undefined)`
-                }
-                const compiled = arg.type === "VARIABLE"
-                    ? `variables[${JSON.stringify(arg.value)}]`
-                    : `__unwrap(${this.compileValue(arg)})`
-                return `functions["typeof"](${compiled})`
+                const args = valueToken.args
+                    .map(a => this.compileValue(a))
+                    .join(", ")
+                return `functions["typeof"](${args})`
             }
             const args = valueToken.args
                 .map(a => `__unwrap(${this.compileValue(a)})`)
