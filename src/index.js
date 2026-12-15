@@ -76,6 +76,13 @@ class compiler {
                 .join(", ")
             return `functions[${JSON.stringify(valueToken.name)}](${args})`
         }
+        if (valueToken.type === "PROP_CALL") {
+            const target = this.compileValue(valueToken.target)
+            const args = valueToken.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `__method(__unwrap(${target}), ${JSON.stringify(valueToken.method)}, [${args}])`
+        }
         if (valueToken.type === "MATH") {
             const l = this.compileValue(valueToken.left)
             const r = this.compileValue(valueToken.right)
@@ -159,6 +166,14 @@ class compiler {
             const objExpr = this.compileValue(node.target.target)
             const valExpr = this.compileValue(node.value)
             return `__propSet(__unwrap(${objExpr}), ${JSON.stringify(node.target.key)}, __unwrap(${valExpr}));\n`
+        }
+
+        if (node.type === "method-call") {
+            const target = this.compileValue(node.target)
+            const args = node.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `__method(__unwrap(${target}), ${JSON.stringify(node.method)}, [${args}]);\n`
         }
 
         if (node.type === "try-catch") {
@@ -302,6 +317,39 @@ const __idxSet = (l, i, v) => {
     const n = Math.trunc(Number(i));
     if (Number.isNaN(n) || n < 0 || n >= l.length) throw __err("IndexError", "index " + n + " out of bounds (length " + l.length + ")");
     l[n] = v;
+};
+const __method = (target, name, args) => {
+    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
+    if (name === "push") {
+        for (const a of args) target.push(a);
+        return target.length;
+    }
+    if (name === "pop") {
+        if (target.length === 0) throw __err("IndexError", "pop from empty list");
+        return target.pop();
+    }
+    if (name === "get") {
+        if (args.length !== 1) throw __err("ArgumentError", "get expects 1 argument, got " + args.length);
+        return __idx(target, args[0]);
+    }
+    if (name === "set") {
+        if (args.length !== 2) throw __err("ArgumentError", "set expects 2 arguments, got " + args.length);
+        __idxSet(target, args[0], args[1]);
+        return args[1];
+    }
+    if (name === "clear") {
+        target.length = 0;
+        return target;
+    }
+    if (name === "reverse") {
+        target.reverse();
+        return target;
+    }
+    if (name === "indexOf") {
+        if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
+        return target.indexOf(args[0]);
+    }
+    throw __err("PropertyError", "no method \\"" + name + "\\" on list");
 };
 const __prop = (o, k) => {
     if (typeof o === "string" || Array.isArray(o)) {
