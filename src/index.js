@@ -291,25 +291,29 @@ const __mkList = (items) => ({ __sjpp: true, type: "list", value: items.map(v =>
 const __mkObject = (obj) => { const o = {}; for (const k in obj) o[k] = __unwrap(obj[k]); return { __sjpp: true, type: "object", value: o } };
 const __err = (type, message) => { const e = new Error(message); e.type = type; return e; };
 const __idx = (l, i) => {
-    if (!Array.isArray(l)) throw __err("TypeError", "cannot index non-list value");
+    if (!Array.isArray(l) && typeof l !== "string") throw __err("TypeError", "cannot index non-list value");
     const n = Math.trunc(Number(i));
     if (Number.isNaN(n)) throw __err("IndexError", "index is not a number");
     if (n < 0 || n >= l.length) throw __err("IndexError", "index " + n + " out of bounds (length " + l.length + ")");
     return l[n];
 };
 const __idxSet = (l, i, v) => {
-    if (!Array.isArray(l)) throw __err("TypeError", "cannot index non-list value");
+    if (!Array.isArray(l)) throw __err("TypeError", "cannot set index of non-list value");
     const n = Math.trunc(Number(i));
     if (Number.isNaN(n) || n < 0 || n >= l.length) throw __err("IndexError", "index " + n + " out of bounds (length " + l.length + ")");
     l[n] = v;
 };
 const __prop = (o, k) => {
-    if (o === null || typeof o !== "object" || Array.isArray(o)) throw __err("TypeError", "cannot read property of non-object");
+    if (typeof o === "string" || Array.isArray(o)) {
+        if (k === "length") return o.length;
+        throw __err("PropertyError", "no property \\"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
+    }
+    if (o === null || typeof o !== "object") throw __err("TypeError", "cannot read property of non-object");
     if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
-    if (o === null || typeof o !== "object" || Array.isArray(o)) throw __err("TypeError", "cannot set property of non-object");
+    if (o === null || typeof o !== "object" || Array.isArray(o) || typeof o === "string") throw __err("TypeError", "cannot set property of non-object");
     o[k] = v;
 };
 const __clampNum = (n, b) => {
@@ -354,6 +358,12 @@ functions["typeof"] = (v) => {
     if (typeof v === "string") return "str";
     if (typeof v === "boolean") return "bool";
     return null;
+};
+functions["join"] = (...parts) => {
+    if (parts.length < 2) throw __err("ArgumentError", "join expects at least 2 arguments");
+    let res = "";
+    for (const p of parts) res += String(p);
+    return res;
 };
 const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
