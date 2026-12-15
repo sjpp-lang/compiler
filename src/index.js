@@ -161,6 +161,21 @@ class compiler {
             return `__propSet(__unwrap(${objExpr}), ${JSON.stringify(node.target.key)}, __unwrap(${valExpr}));\n`
         }
 
+        if (node.type === "try-catch") {
+            const bodyCode = node.body
+                .map(stmt => this.compileStatement(stmt))
+                .join("")
+            const catchVar = JSON.stringify(node.catchVar)
+            const catchBodyCode = node.catchBody
+                .map(stmt => this.compileStatement(stmt))
+                .join("")
+            return (
+                `try {\n${bodyCode}} catch (__e) {\n` +
+                `variables[${catchVar}] = { __sjpp: true, type: "Error", value: __e };\n` +
+                `${catchBodyCode}}\n`
+            )
+        }
+
         if (node.type === "event-create") {
             const eventName = JSON.stringify(node.name)
             const body = node.body
@@ -274,26 +289,27 @@ const __typeOf = (v) => __isWrapped(v) ? v.type : null;
 const __typed = (v, t) => ({ __sjpp: true, type: t ?? __typeOf(v), value: __unwrap(v) });
 const __mkList = (items) => ({ __sjpp: true, type: "list", value: items.map(v => __unwrap(v)) });
 const __mkObject = (obj) => { const o = {}; for (const k in obj) o[k] = __unwrap(obj[k]); return { __sjpp: true, type: "object", value: o } };
+const __err = (type, message) => { const e = new Error(message); e.type = type; return e; };
 const __idx = (l, i) => {
-    if (!Array.isArray(l)) throw new Error("TypeError: cannot index non-list value");
+    if (!Array.isArray(l)) throw __err("TypeError", "cannot index non-list value");
     const n = Math.trunc(Number(i));
-    if (Number.isNaN(n)) throw new Error("IndexError: index is not a number");
-    if (n < 0 || n >= l.length) throw new Error("IndexError: index " + n + " out of bounds (length " + l.length + ")");
+    if (Number.isNaN(n)) throw __err("IndexError", "index is not a number");
+    if (n < 0 || n >= l.length) throw __err("IndexError", "index " + n + " out of bounds (length " + l.length + ")");
     return l[n];
 };
 const __idxSet = (l, i, v) => {
-    if (!Array.isArray(l)) throw new Error("TypeError: cannot index non-list value");
+    if (!Array.isArray(l)) throw __err("TypeError", "cannot index non-list value");
     const n = Math.trunc(Number(i));
-    if (Number.isNaN(n) || n < 0 || n >= l.length) throw new Error("IndexError: index " + n + " out of bounds (length " + l.length + ")");
+    if (Number.isNaN(n) || n < 0 || n >= l.length) throw __err("IndexError", "index " + n + " out of bounds (length " + l.length + ")");
     l[n] = v;
 };
 const __prop = (o, k) => {
-    if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error("TypeError: cannot read property of non-object");
-    if (!(k in o)) throw new Error("PropertyError: no property \\"" + k + "\\"");
+    if (o === null || typeof o !== "object" || Array.isArray(o)) throw __err("TypeError", "cannot read property of non-object");
+    if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
-    if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error("TypeError: cannot set property of non-object");
+    if (o === null || typeof o !== "object" || Array.isArray(o)) throw __err("TypeError", "cannot set property of non-object");
     o[k] = v;
 };
 const __clampNum = (n, b) => {
@@ -322,7 +338,7 @@ const __arith = (op, l, r) => {
     else if (op === "/") res = lv / rv;
     else if (op === "%") res = lv % rv;
     else if (op === "**") res = lv ** rv;
-    else throw new Error("CompilerError: unknown operator " + op);
+    else throw __err("CompilerError", "unknown operator " + op);
     const bits = Math.max(__INT_BITS[__typeOf(l)] || 0, __INT_BITS[__typeOf(r)] || 0);
     if (bits > 0) return { __sjpp: true, type: "int" + bits, value: __clampNum(res, bits) };
     return res;
@@ -331,7 +347,7 @@ let variables = {};
 let functions = {};
 let events = {};
 functions["typeof"] = (v) => {
-    if (v === undefined) throw new Error("NameError: variable is not defined");
+    if (v === undefined) throw __err("NameError", "variable is not defined");
     if (__isWrapped(v)) return v.type;
     if (Array.isArray(v)) return "list";
     if (typeof v === "number") return "int";
