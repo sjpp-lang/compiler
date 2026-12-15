@@ -39,6 +39,12 @@ class compiler {
         this.libInstances = {}
     }
 
+    makeParamsCode (params) {
+        return params
+            .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+            .join("\n")
+    }
+
     compileValue (valueToken) {
         if (valueToken.type === "STRING" || valueToken.type === "CHAR") {
             return JSON.stringify(valueToken.value)
@@ -51,6 +57,15 @@ class compiler {
         }
         if (valueToken.type === "VARIABLE") {
             return `variables[${JSON.stringify(valueToken.value)}]`
+        }
+        if (valueToken.type === "THIS") {
+            return "this"
+        }
+        if (valueToken.type === "NEW") {
+            const args = valueToken.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `(() => { const __c = classes[${JSON.stringify(valueToken.name)}]; if (__c === undefined) throw __err("NameError", "class ${valueToken.name} is not defined"); return new __c(${args}); })()`
         }
         if (valueToken.type === "PRE_INC" || valueToken.type === "PRE_DEC") {
             const name = JSON.stringify(valueToken.name)
@@ -210,6 +225,35 @@ class compiler {
             )
         }
 
+        if (node.type === "class-create") {
+            const ctor = node.methods.find(m => m.isCtor) || null
+            const ctorParamsCode = ctor ? this.makeParamsCode(ctor.params) : ""
+            const ctorBodyCode = ctor ? ctor.body.map(stmt => this.compileStatement(stmt)).join("") : ""
+            const methodsCode = node.methods
+                .filter(m => !m.isCtor)
+                .map(m => {
+                    const paramsCode = this.makeParamsCode(m.params)
+                    const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
+                    return `${JSON.stringify(m.name)}(...args) {\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
+                })
+                .join("")
+            return (
+                `classes[${JSON.stringify(node.name)}] = class {\n` +
+                `constructor(...args) {\n` +
+                `this.__sjpp = true;\n` +
+                `this.__className = ${JSON.stringify(node.name)};\n` +
+                `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
+                `${methodsCode}};\n`
+            )
+        }
+
+        if (node.type === "new-call") {
+            const args = node.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `(() => { const __c = classes[${JSON.stringify(node.name)}]; if (__c === undefined) throw __err("NameError", "class ${node.name} is not defined"); return new __c(${args}); })();\n`
+        }
+
         if (node.type === "func-call") {
             const call = this.compileValue({ type: "FUNC_CALL", name: node.name, args: node.args })
             return `${call};\n`
@@ -256,9 +300,7 @@ class compiler {
         }
 
         if (node.type === "func-create") {
-            const paramsCode = node.params
-                .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
-                .join("\n")
+            const paramsCode = this.makeParamsCode(node.params)
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
@@ -319,6 +361,9 @@ const __idxSet = (l, i, v) => {
     l[n] = v;
 };
 const __method = (target, name, args) => {
+    if (target !== null && typeof target === "object" && !Array.isArray(target) && target.__sjpp === true && typeof target[name] === "function") {
+        return target[name](...args);
+    }
     if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
     if (name === "push") {
         for (const a of args) target.push(a);
@@ -398,9 +443,11 @@ const __arith = (op, l, r) => {
 let variables = {};
 let functions = {};
 let events = {};
+let classes = {};
 functions["typeof"] = (v) => {
     if (v === undefined) throw __err("NameError", "variable is not defined");
     if (__isWrapped(v)) return v.type;
+    if (v !== null && typeof v === "object" && v.__className !== undefined) return v.__className;
     if (Array.isArray(v)) return "list";
     if (typeof v === "number") return "int";
     if (typeof v === "string") return "str";
