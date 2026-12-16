@@ -349,7 +349,7 @@ const __method = (target, name, args) => {
     if (typeof target === "object" && target !== null && typeof target[name] === "function") {
         return target[name](...args);
     }
-    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \"" + name + "\\" on non-list value");
+    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
     if (name === "push") {
         for (const a of args) target.push(a);
         return target.length;
