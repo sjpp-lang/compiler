@@ -219,17 +219,29 @@ class compiler {
             )
         }
 
-        if (node.type === "class-create") {
-            const methodsCode = node.methods.map(m => {
-                const paramsStr = m.params.join(", ")
-                const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
-                if (m.isCtor) {
-                    return `constructor(${paramsStr}) { ${bodyCode} }`
-                } else {
-                    return `${m.name}(${paramsStr}) { return (${bodyCode}); }`
-                }
-            }).join("\n")
-            return `classes["${node.name}"] = class ${node.name} {\n${methodsCode}\n};\n`
+                if (node.type === "class-create") {
+            const makeParams = (params) => params
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .join("\n")
+            const ctor = node.methods.find(m => m.isCtor) || null
+            const ctorParamsCode = ctor ? makeParams(ctor.params) : ""
+            const ctorBodyCode = ctor ? ctor.body.map(stmt => this.compileStatement(stmt)).join("") : ""
+            const methodsCode = node.methods
+                .filter(m => !m.isCtor)
+                .map(m => {
+                    const paramsCode = makeParams(m.params)
+                    const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
+                    return `${JSON.stringify(m.name)}(...args) {\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
+                })
+                .join("")
+            return (
+                `classes[${JSON.stringify(node.name)}] = class {\n` +
+                `constructor(...args) {\n` +
+                `this.__sjpp = true;\n` +
+                `this.__className = ${JSON.stringify(node.name)};\n` +
+                `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
+                `${methodsCode}};\n`
+            )
         }
 
         if (node.type === "new-call") {
