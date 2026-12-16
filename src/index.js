@@ -219,7 +219,7 @@ class compiler {
             )
         }
 
-                if (node.type === "class-create") {
+        if (node.type === "class-create") {
             const makeParams = (params) => params
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
@@ -237,7 +237,6 @@ class compiler {
             return (
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
                 `constructor(...args) {\n` +
-                `this.__sjpp = true;\n` +
                 `this.__className = ${JSON.stringify(node.name)};\n` +
                 `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
                 `${methodsCode}};\n`
