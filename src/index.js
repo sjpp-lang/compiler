@@ -39,12 +39,6 @@ class compiler {
         this.libInstances = {}
     }
 
-    makeParamsCode (params) {
-        return params
-            .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
-            .join("\n")
-    }
-
     compileValue (valueToken) {
         if (valueToken.type === "STRING" || valueToken.type === "CHAR") {
             return JSON.stringify(valueToken.value)
@@ -65,7 +59,7 @@ class compiler {
             const args = valueToken.args
                 .map(a => `__unwrap(${this.compileValue(a)})`)
                 .join(", ")
-            return `(() => { const __c = classes[${JSON.stringify(valueToken.name)}]; if (__c === undefined) throw __err("NameError", "class ${valueToken.name} is not defined"); return new __c(${args}); })()`
+            return `new classes["${valueToken.name}"](${args})`
         }
         if (valueToken.type === "PRE_INC" || valueToken.type === "PRE_DEC") {
             const name = JSON.stringify(valueToken.name)
@@ -226,32 +220,21 @@ class compiler {
         }
 
         if (node.type === "class-create") {
-            const ctor = node.methods.find(m => m.isCtor) || null
-            const ctorParamsCode = ctor ? this.makeParamsCode(ctor.params) : ""
-            const ctorBodyCode = ctor ? ctor.body.map(stmt => this.compileStatement(stmt)).join("") : ""
-            const methodsCode = node.methods
-                .filter(m => !m.isCtor)
-                .map(m => {
-                    const paramsCode = this.makeParamsCode(m.params)
-                    const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
-                    return `${JSON.stringify(m.name)}(...args) {\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
-                })
-                .join("")
-            return (
-                `classes[${JSON.stringify(node.name)}] = class {\n` +
-                `constructor(...args) {\n` +
-                `this.__sjpp = true;\n` +
-                `this.__className = ${JSON.stringify(node.name)};\n` +
-                `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
-                `${methodsCode}};\n`
-            )
+            const methodsCode = node.methods.map(m => {
+                const paramsStr = m.params.join(", ")
+                const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
+                if (m.isCtor) {
+                    return `constructor(${paramsStr}) { ${bodyCode} }`
+                } else {
+                    return `${m.name}(${paramsStr}) { return (${bodyCode}); }`
+                }
+            }).join("\n")
+            return `classes["${node.name}"] = class ${node.name} {\n${methodsCode}\n};\n`
         }
 
         if (node.type === "new-call") {
-            const args = node.args
-                .map(a => `__unwrap(${this.compileValue(a)})`)
-                .join(", ")
-            return `(() => { const __c = classes[${JSON.stringify(node.name)}]; if (__c === undefined) throw __err("NameError", "class ${node.name} is not defined"); return new __c(${args}); })();\n`
+            const args = node.args.map(a => `__unwrap(${this.compileValue(a)})`).join(", ")
+            return `new classes["${node.name}"](${args});\n`
         }
 
         if (node.type === "func-call") {
@@ -300,7 +283,9 @@ class compiler {
         }
 
         if (node.type === "func-create") {
-            const paramsCode = this.makeParamsCode(node.params)
+            const paramsCode = node.params
+                .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .join("\n")
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
@@ -361,10 +346,10 @@ const __idxSet = (l, i, v) => {
     l[n] = v;
 };
 const __method = (target, name, args) => {
-    if (target !== null && typeof target === "object" && !Array.isArray(target) && target.__sjpp === true && typeof target[name] === "function") {
+    if (typeof target === "object" && target !== null && typeof target[name] === "function") {
         return target[name](...args);
     }
-    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
+    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \"" + name + "\\" on non-list value");
     if (name === "push") {
         for (const a of args) target.push(a);
         return target.length;
@@ -394,15 +379,15 @@ const __method = (target, name, args) => {
         if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
         return target.indexOf(args[0]);
     }
-    throw __err("PropertyError", "no method \\"" + name + "\\" on list");
+    throw __err("PropertyError", "no method \"" + name + "\\" on list");
 };
 const __prop = (o, k) => {
     if (typeof o === "string" || Array.isArray(o)) {
         if (k === "length") return o.length;
-        throw __err("PropertyError", "no property \\"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
+        throw __err("PropertyError", "no property \"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
     }
     if (o === null || typeof o !== "object") throw __err("TypeError", "cannot read property of non-object");
-    if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
+    if (!(k in o)) throw __err("PropertyError", "no property \"" + k + "\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
