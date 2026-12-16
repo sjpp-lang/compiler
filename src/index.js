@@ -379,15 +379,15 @@ const __method = (target, name, args) => {
         if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
         return target.indexOf(args[0]);
     }
-    throw __err("PropertyError", "no method \"" + name + "\\" on list");
+    throw __err("PropertyError", "no method \\"" + name + "\\" on list");
 };
 const __prop = (o, k) => {
     if (typeof o === "string" || Array.isArray(o)) {
         if (k === "length") return o.length;
-        throw __err("PropertyError", "no property \"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
+        throw __err("PropertyError", "no property \\"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
     }
     if (o === null || typeof o !== "object") throw __err("TypeError", "cannot read property of non-object");
-    if (!(k in o)) throw __err("PropertyError", "no property \"" + k + "\\"");
+    if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
