@@ -176,7 +176,7 @@ class compiler {
 
         if (node.type === "prop-assign") {
             if (node.target.private === true && node.target.target.type === "THIS") {
-                return `this.#${node.target.key} = ${this.compileValue(node.value)};\n`
+                return `this.#${node.target.key} = __unwrap(${this.compileValue(node.value)});\n`
             }
             const objExpr = this.compileValue(node.target.target)
             const valExpr = this.compileValue(node.value)
