@@ -127,6 +127,9 @@ class compiler {
             return `__idx(__unwrap(${this.compileValue(valueToken.target)}), __unwrap(${this.compileValue(valueToken.index)}))`
         }
         if (valueToken.type === "PROP") {
+            if (valueToken.private === true && valueToken.target.type === "THIS") {
+                return `this.#${valueToken.key}`
+            }
             return `__prop(__unwrap(${this.compileValue(valueToken.target)}), ${JSON.stringify(valueToken.key)})`
         }
         return valueToken.value
@@ -172,6 +175,9 @@ class compiler {
         }
 
         if (node.type === "prop-assign") {
+            if (node.target.private === true && node.target.target.type === "THIS") {
+                return `this.#${node.target.key} = ${this.compileValue(node.value)};\n`
+            }
             const objExpr = this.compileValue(node.target.target)
             const valExpr = this.compileValue(node.value)
             return `__propSet(__unwrap(${objExpr}), ${JSON.stringify(node.target.key)}, __unwrap(${valExpr}));\n`
@@ -220,8 +226,21 @@ class compiler {
         }
 
         if (node.type === "class-create") {
+            const declared = new Set(node.privateFields.map(f => f.name))
+            const walkPrivate = (n) => {
+                if (n === null || typeof n !== "object") return
+                if (Array.isArray(n)) { n.forEach(walkPrivate); return }
+                if (n.private === true && n.key !== undefined && !declared.has(n.key)) {
+                    throw new Error(`PrivateError: private field "#${n.key}" is not declared in class ${node.name}`)
+                }
+                for (const key in n) walkPrivate(n[key])
+            }
+            for (const m of node.methods) for (const stmt of m.body) walkPrivate(stmt)
             const makeParams = (params) => params
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .join("\n")
+            const fieldsCode = node.privateFields
+                .map(f => f.init !== null ? `#${f.name} = ${this.compileValue(f.init)};` : `#${f.name};`)
                 .join("\n")
             const ctor = node.methods.find(m => m.isCtor) || null
             const ctorParamsCode = ctor ? makeParams(ctor.params) : ""
@@ -236,6 +255,7 @@ class compiler {
                 .join("")
             return (
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
+                `${fieldsCode ? fieldsCode + "\n" : ""}` +
                 `constructor(...args) {\n` +
                 `this.__className = ${JSON.stringify(node.name)};\n` +
                 `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
