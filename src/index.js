@@ -240,7 +240,7 @@ class compiler {
                 .map((p, idx) => `variables[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
             const fieldsCode = node.privateFields
-                .map(f => f.init !== null ? `#${f.name} = ${this.compileValue(f.init)};` : `#${f.name};`)
+                .map(f => f.init !== null ? `#${f.name} = __unwrap(${this.compileValue(f.init)});` : `#${f.name};`)
                 .join("\n")
             const ctor = node.methods.find(m => m.isCtor) || null
             const ctorParamsCode = ctor ? makeParams(ctor.params) : ""
