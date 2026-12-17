@@ -333,9 +333,18 @@ class compiler {
                 this.libInstances[node.module] = new raw(this.settings)
             }
             const mod = isClass ? this.libInstances[node.module] : raw
-            const fns = mod.functions !== undefined ? mod.functions : mod
+            let fns
+            if (mod.functions !== undefined) {
+                fns = mod.functions
+            } else {
+                fns = {}
+                for (const key of Object.keys(mod)) {
+                    if (key === "classes") continue
+                    fns[key] = mod[key]
+                }
+            }
             const fullName = node.as + "_"
-            return Object.keys(fns)
+            let code = Object.keys(fns)
                 .map(fn => {
                     const path = isClass
                         ? `__libs[${JSON.stringify(node.module)}].functions[${JSON.stringify(fn)}]`
@@ -343,6 +352,16 @@ class compiler {
                     return `functions[${JSON.stringify(fullName + fn)}] = ${path};\n`
                 })
                 .join("")
+            if (mod.classes !== undefined && mod.classes !== null && typeof mod.classes === "object") {
+                const validName = /^[A-Za-z_][A-Za-z0-9_]*$/
+                for (const className of Object.keys(mod.classes)) {
+                    if (!validName.test(className)) {
+                        throw new Error(`CompilerError: invalid class name "${className}" in module "${node.module}"`)
+                    }
+                    code += `classes[${JSON.stringify(fullName + className)}] = __libs[${JSON.stringify(node.module)}].classes[${JSON.stringify(className)}];\n`
+                }
+            }
+            return code
         }
 
         throw new Error(`CompilerError: unknown node type: ${node.type}`)
