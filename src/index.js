@@ -455,6 +455,35 @@ class compiler {
             return code
         }
 
+        if (node.type === "import-from") {
+            const raw = sysLib[node.module]
+            if (raw === undefined) {
+                throw new Error(`CompilerError: unknown module "${node.module}"`)
+            }
+            const isClass = typeof raw === "function"
+            if (isClass && this.libInstances[node.module] === undefined) {
+                this.libInstances[node.module] = new raw(this.settings)
+            }
+            const mod = isClass ? this.libInstances[node.module] : raw
+            const exportsMap = mod.exports
+            if (exportsMap === undefined || exportsMap === null || typeof exportsMap !== "object") {
+                throw new Error(`CompilerError: module "${node.module}" has no exports`)
+            }
+            const value = exportsMap[node.key]
+            if (value === undefined) {
+                throw new Error(`CompilerError: module "${node.module}" has no export "${node.key}"`)
+            }
+            const alias = JSON.stringify(node.as)
+            const libPath = `__libs[${JSON.stringify(node.module)}].exports[${JSON.stringify(node.key)}]`
+            if (typeof value === "function") {
+                return `functions[${alias}] = ${libPath};\n`
+            }
+            return (
+                `(() => { const __v = ${libPath}; ` +
+                `variables[${alias}] = { __sjpp: true, type: __typeofValue(__v), defType: __typeofValue(__v), value: __unwrap(__v), createdAt: new Date(Date.now()), constat: false }; })();\n`
+            )
+        }
+
         throw new Error(`CompilerError: unknown node type: ${node.type}`)
     }
 
