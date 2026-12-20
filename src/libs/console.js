@@ -21,6 +21,12 @@ const ConsoleSJPP = class {
                 console.error(...l)
             }
         }
+        this.exports = {
+            write: (msg) => {
+                console.log(msg)
+                return msg
+            }
+        }
     }
 }
 
