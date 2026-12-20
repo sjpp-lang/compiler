@@ -627,6 +627,30 @@ functions["join"] = (...parts) => {
     for (const p of parts) res += String(p);
     return res;
 };
+classes["Error"] = class {
+    constructor (m) {
+        this.type = "error"
+        this.value = { type: "", message: m, createdAt: new Date() }
+    }
+}
+classes["TypeError"] = class {
+    constructor (m) {
+        this.type = "error"
+        this.value = { type: "typeerror", message: m, createdAt: new Date() }
+    }
+}
+classes["NameError"] = class {
+    constructor (m) {
+        this.type = "error"
+        this.value = { type: "nameerror", message: m, createdAt: new Date() }
+    }
+}
+classes["SyntaxError"] = class {
+    constructor (m) {
+        this.type = "error"
+        this.value = { type: "syntaxerror", message: m, createdAt: new Date() }
+    }
+}
 const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
 for (const name in __rawLibs) {
