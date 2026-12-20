@@ -73,8 +73,6 @@ class compiler {
         return raw
     }
 
-    // до генерации кода: собирает имена функций/классов, пришедших из #install и #import,
-    // чтобы на их вызовах разворачивать аргументы до голых JS-значений (граница с JS-либами)
     collectLibCalls (parsed) {
         this.libFuncs = new Set()
         this.libClasses = new Set()
@@ -692,6 +690,12 @@ const __method = (target, name, args) => {
         throw __err("PropertyError", "no method \\"" + name + "\\" on list");
     }
     if (t !== null && typeof t === "object") {
+        if (name === "keys") {
+            return __wrapF(Object.keys(t), "list")
+        }
+        if (name === "values") {
+            return __wrapF(Object.values(t), "list")
+        }
         if (typeof t[name] === "function") {
             const res = t[name](...args);
             return __wrapIf(res);
