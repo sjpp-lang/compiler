@@ -2,6 +2,7 @@ import { sysLib } from "./libs.js"
 
 const typeMap = {
     "universal": null,
+    "uni": null, // analog universal
     "const": null,
     "int": "int",
     "int4": "int4",
