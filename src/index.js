@@ -438,6 +438,18 @@ class compiler {
             return `while (${condExpr}) {\n${bodyCode}}\n`
         }
 
+        if (node.type === "repeat") {
+            const timesCode = this.compileValue(node.times)
+            this.loopDepth++
+            const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
+            this.loopDepth--
+            return (
+                `(() => { const __n = Math.trunc(Number(__unwrap(${timesCode}))); ` +
+                `if (Number.isNaN(__n)) throw __err("TypeError", "repeat expects a number"); ` +
+                `for (let __i = 0; __i < __n; __i++) { ${bodyCode} } })();\n`
+            )
+        }
+
         if (node.type === "foreach") {
             const scopeName = `__sjppScope${this.scopeDepth + 1}`
             const parentScope = this.scope
