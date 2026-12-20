@@ -768,6 +768,9 @@ functions["join"] = (...parts) => {
     for (const p of parts) res += String(__unwrap(p));
     return __wrapF(res, "str");
 };
+functions["isConstat"] = (v) => {
+    return __wrapF(Boolean(v.constat), "bool")
+}
 classes["Error"] = class {
     constructor (m) {
         this.__className = "Error"
