@@ -448,6 +448,23 @@ class compiler {
             )
         }
 
+        if (node.type === "switch") {
+            const valueCode = this.compileValue(node.value)
+            const elseCode = node.else === null ? "" : node.else.map(stmt => this.compileStatement(stmt)).join("")
+            const buildBranch = (idx) => {
+                if (idx >= node.cases.length) return ""
+                const c = node.cases[idx]
+                const bodyCode = c.body.map(stmt => this.compileStatement(stmt)).join("")
+                const head = `if (__sv === __unwrap(${this.compileValue(c.cond)})) {\n${bodyCode}}\n`
+                const rest = buildBranch(idx + 1)
+                if (rest === "") {
+                    return node.else === null ? head : head + `else {\n${elseCode}}\n`
+                }
+                return head + `else ${rest}`
+            }
+            return `(() => { const __sv = __unwrap(${valueCode}); ${buildBranch(0)}})();\n`
+        }
+
         if (node.type === "foreach") {
             const scopeName = `__sjppScope${this.scopeDepth + 1}`
             const parentScope = this.scope
@@ -686,6 +703,25 @@ const __method = (target, name, args) => {
             if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
             const needle = __deepUnwrap(__unwrap(args[0]));
             return __wrapF(t.findIndex(e => __deepUnwrap(e) === needle), "int");
+        }
+        if (name === "toSorted") {
+            if (args.length > 1) throw __err("ArgumentError", "toSorted expects at most 1 argument, got " + args.length);
+            const copy = t.slice();
+            if (args.length === 1) {
+                const fn = __unwrap(args[0]);
+                if (typeof fn !== "function") throw __err("TypeError", "toSorted comparator must be a function");
+                copy.sort((a, b) => Number(__unwrap(fn(__wrapIf(a), __wrapIf(b)))));
+            } else {
+                copy.sort((a, b) => {
+                    const av = __deepUnwrap(a);
+                    const bv = __deepUnwrap(b);
+                    if (typeof av === "number" && typeof bv === "number") return av - bv;
+                    const as = String(av);
+                    const bs = String(bv);
+                    return as < bs ? -1 : as > bs ? 1 : 0;
+                });
+            }
+            return __wrapF(copy, "list");
         }
         throw __err("PropertyError", "no method \\"" + name + "\\" on list");
     }
