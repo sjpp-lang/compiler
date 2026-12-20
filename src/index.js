@@ -143,8 +143,8 @@ class compiler {
             }
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
-            const typeCode = type === null ? "null" : `"${type}"`
-            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = __wt ?? ${typeCode}; const __val = __applyType(__unwrap(__v), __t); variables[${JSON.stringify(node.name)}] = { __sjpp: true, type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            const typeExpr = type === null ? "__wt" : `"${type}"`
+            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); variables[${JSON.stringify(node.name)}] = { __sjpp: true, type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
@@ -456,7 +456,8 @@ const __arith = (op, l, r) => {
     const rv = __unwrap(r);
     if (op === "==") return lv == rv;
     if (op === "===") return lv === rv;
-    if (op === "!=") return lv !== rv;
+    if (op === "!=") return lv != rv;
+    if (op === "!==") return lv !== rv;
     if (op === "<") return lv < rv;
     if (op === ">") return lv > rv;
     if (op === "<=") return lv <= rv;
