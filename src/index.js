@@ -361,11 +361,11 @@ class compiler {
         }
 
         if (node.type === "foreach") {
+            const scopeName = `__sjppScope${this.scopeDepth + 1}`
             const parentScope = this.scope
+            const itemsCode = this.compileValue(node.items)
             this.scopeDepth++
             this.loopDepth++
-            const scopeName = `__sjppScope${this.scopeDepth}`
-            const itemsCode = this.compileValue(node.items)
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
             this.loopDepth--
             this.scopeDepth--
