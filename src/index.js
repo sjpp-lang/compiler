@@ -122,8 +122,12 @@ class compiler {
             return `__wrapF(${JSON.stringify(valueToken.value)}, "str8")`
         }
         if (valueToken.type === "NUMBER") {
-            const t = /^\d+\.\d+$/.test(valueToken.value) ? "num" : "int"
-            return `__wrapF(${valueToken.value}, "${t}")`
+            const raw = valueToken.value
+            if (!/^\d+(\.\d+)?$/.test(raw)) {
+                throw new SyntaxError(`SyntaxError: invalid number "${raw}"`)
+            }
+            const t = raw.includes(".") ? "num" : "int"
+            return `__wrapF(${raw}, "${t}")`
         }
         if (valueToken.type === "TRUE") {
             return `__wrapF(true, "bool")`
@@ -716,6 +720,7 @@ const __applyType = (v, t) => {
 };
 const __neg = (v) => {
     const w = __unwrap(v);
+    if (typeof w !== "number") throw __err("TypeError", "cannot negate non-number value");
     const t = __typeOf(v) ?? __typeofValue(-w);
     return __wrapF(__applyType(-w, t), t);
 };
@@ -736,6 +741,7 @@ const __arith = (op, l, r) => {
     if (op === "||") return __wrapF(Boolean(lv) || Boolean(rv), "bool");
     let res;
     if (op === "+") {
+        if (Array.isArray(lv) || Array.isArray(rv)) throw __err("TypeError", "cannot add lists");
         if (typeof lv === "string" || typeof rv === "string") {
             return __wrapF(String(lv) + String(rv), "str");
         }
