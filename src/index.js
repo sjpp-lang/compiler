@@ -41,6 +41,11 @@ class compiler {
         this.loopDepth = 0
     }
 
+    // ссылка на текущий скоуп для генерируемого кода.
+    // на верхнем уровне — variables; внутри функций/методов — локальная const,
+    // объявленная в начале тела функции/метода/итерации foreach.
+    // префикс this. НЕ нужен: скоупы соединяются через Object.create,
+    // а вложенность resolves лексически (замыкание).
     get scope () {
         return this.scopeDepth === 0 ? "variables" : `__sjppScope${this.scopeDepth}`
     }
@@ -57,7 +62,7 @@ class compiler {
         }
         if (valueToken.type === "VARIABLE") {
             const name = JSON.stringify(valueToken.value)
-            return `(this.${this.scope}[${name}] !== undefined ? this.${this.scope}[${name}].value : throwNameError(${name}))`
+            return `(${this.scope}[${name}] !== undefined ? ${this.scope}[${name}].value : throwNameError(${name}))`
         }
         if (valueToken.type === "THIS") {
             return "this"
@@ -160,7 +165,7 @@ class compiler {
             const constat = node.prefix === "const" ? "true" : "false"
             const typeExpr = type !== null ? JSON.stringify(type) : "__typeOf(__v)"
             const name = JSON.stringify(node.name)
-            const holder = this.scopeDepth === 0 ? `variables[${name}]` : `this.${this.scope}[${name}]`
+            const holder = `${this.scope}[${name}]`
             return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${holder} = { __sjpp: true, type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
@@ -227,7 +232,7 @@ class compiler {
             const catchBodyCode = node.catchBody
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            const holder = this.scopeDepth === 0 ? `variables[${catchVar}]` : `this.${this.scope}[${catchVar}]`
+            const holder = `${this.scope}[${catchVar}]`
             return (
                 `try {\n${bodyCode}} catch (__e) {\n` +
                 `${holder} = { __sjpp: true, type: "Error", value: __e, createdAt: new Date(Date.now()), constat: false };\n` +
@@ -240,6 +245,8 @@ class compiler {
             const saved = { scope: this.scopeDepth, loop: this.loopDepth }
             this.scopeDepth++
             this.loopDepth = 0
+            const scopeName = `__sjppScope${this.scopeDepth}`
+            const parentScope = this.scope
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
@@ -247,7 +254,9 @@ class compiler {
             this.loopDepth = saved.loop
             return (
                 `events[${eventName}] = events[${eventName}] || [];\n` +
-                `events[${eventName}].push(() => {\n${body}});\n`
+                `events[${eventName}].push(() => {\n` +
+                `const ${scopeName} = Object.create(${parentScope});\n` +
+                `${body}});\n`
             )
         }
 
@@ -271,10 +280,12 @@ class compiler {
             }
             for (const m of node.methods) for (const stmt of m.body) walkPrivate(stmt)
             const saved = { scope: this.scopeDepth, loop: this.loopDepth }
+            const globalParent = this.scope === "variables" ? "variables" : this.scope
             this.scopeDepth++
             this.loopDepth = 0
+            const scopeName = `__sjppScope${this.scopeDepth}`
             const makeParams = (params) => params
-                .map((p, idx) => `this.__sjppScope${this.scopeDepth}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .map((p, idx) => `${scopeName}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
             const fieldsCode = node.privateFields
                 .map(f => f.init !== null ? `#${f.name} = __unwrap(${this.compileValue(f.init)});` : `#${f.name};`)
@@ -287,7 +298,7 @@ class compiler {
                 .map(m => {
                     const paramsCode = makeParams(m.params)
                     const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
-                    return `${JSON.stringify(m.name)}(...args) {\nconst __sjppScope${this.scopeDepth} = Object.create(this.__sjppScopeParent);\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
+                    return `${JSON.stringify(m.name)}(...args) {\nconst ${scopeName} = Object.create(${globalParent});\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
                 })
                 .join("")
             this.scopeDepth = saved.scope
@@ -296,8 +307,7 @@ class compiler {
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
                 `constructor(...args) {\n` +
                 `this.__className = ${JSON.stringify(node.name)};\n` +
-                `this.__sjppScopeParent = variables;\n` +
-                `this.__sjppScope${saved.scope + 1} = Object.create(variables);\n` +
+                `const ${scopeName} = Object.create(${globalParent});\n` +
                 `${fieldsCode ? fieldsCode + "\n" : ""}` +
                 `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
                 `${methodsCode}};\n`
@@ -351,11 +361,11 @@ class compiler {
         }
 
         if (node.type === "foreach") {
-            const scopeName = `__sjppScope${this.scopeDepth + 1}`
             const parentScope = this.scope
-            const itemsCode = this.compileValue(node.items)
             this.scopeDepth++
             this.loopDepth++
+            const scopeName = `__sjppScope${this.scopeDepth}`
+            const itemsCode = this.compileValue(node.items)
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
             this.loopDepth--
             this.scopeDepth--
@@ -385,10 +395,10 @@ class compiler {
 
         if (node.type === "func-create") {
             const saved = { scope: this.scopeDepth, loop: this.loopDepth }
+            const parentScope = this.scope
             this.scopeDepth++
             this.loopDepth = 0
             const scopeName = `__sjppScope${this.scopeDepth}`
-            const parentScope = this.scope === "variables" ? "variables" : `this.__sjppScopeParent`
             const paramsCode = node.params
                 .map((p, idx) => `${scopeName}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
@@ -397,7 +407,7 @@ class compiler {
                 .join("")
             this.scopeDepth = saved.scope
             this.loopDepth = saved.loop
-            return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${scopeName} = Object.create(${this.scope});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
+            return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${scopeName} = Object.create(${parentScope});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
         }
 
         if (node.type === "import") {
@@ -517,9 +527,9 @@ const __method = (target, name, args) => {
             if (args.length !== 1) throw __err("ArgumentError", "contains expects 1 argument, got " + args.length);
             return target.includes(args[0]);
         }
-        throw __err("PropertyError", "no method \\"" + name + "\\" on str");
+        throw __err("PropertyError", "no method \\\"" + name + "\\\" on str");
     }
-    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
+    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\\"" + name + "\\\" on non-list value");
     if (name === "push") {
         for (const a of args) target.push(a);
         return target.length;
@@ -549,20 +559,20 @@ const __method = (target, name, args) => {
         if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
         return target.indexOf(args[0]);
     }
-    throw __err("PropertyError", "no method \\"" + name + "\\" on list");
+    throw __err("PropertyError", "no method \\\"" + name + "\\\" on list");
 };
 const __prop = (o, k) => {
     if (typeof o === "string" || Array.isArray(o)) {
         if (k === "length") return o.length;
-        throw __err("PropertyError", "no property \\"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
+        throw __err("PropertyError", "no property \\\"" + k + "\\\" on " + (typeof o === "string" ? "str" : "list"));
     }
     if (o === null || typeof o !== "object") throw __err("TypeError", "cannot read property of non-object");
-    if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
+    if (!(k in o)) throw __err("PropertyError", "no property \\\"" + k + "\\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
     if (o === null || typeof o !== "object" || Array.isArray(o) || typeof o === "string") throw __err("TypeError", "cannot set property of non-object");
-    if (k === "__proto__") throw __err("PropertyError", "cannot set property \\"__proto__\\"");
+    if (k === "__proto__") throw __err("PropertyError", "cannot set property \\\"__proto__\\\"");
     o[k] = v;
 };
 const __clampNum = (n, b) => {
