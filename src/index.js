@@ -56,7 +56,8 @@ class compiler {
             return "false"
         }
         if (valueToken.type === "VARIABLE") {
-            return `${this.scope}[${JSON.stringify(valueToken.value)}]`
+            const name = JSON.stringify(valueToken.value)
+            return `(this.${this.scope}[${name}] !== undefined ? this.${this.scope}[${name}].value : throwNameError(${name}))`
         }
         if (valueToken.type === "THIS") {
             return "this"
@@ -72,11 +73,11 @@ class compiler {
             const delta = valueToken.type === "PRE_INC" ? "+ 1" : "- 1"
             return (
                 `(() => { ` +
-                `const __o = __varOwner(${this.scope}, ${name}); ` +
-                `if (__o === null) throw __err("NameError", "variable ${valueToken.name} is not defined"); ` +
-                `if (__o[${name}].constat === true) throw __err("ConstError", "cannot assign to constant ${valueToken.name}"); ` +
-                `__o[${name}] = { __sjpp: true, type: __o[${name}].type, defType: __o[${name}].defType, value: __applyType(__o[${name}].value ${delta}, __o[${name}].type), createdAt: __o[${name}].createdAt, constat: __o[${name}].constat }; ` +
-                `return __unwrap(__o[${name}].value); ` +
+                `const __owner = __varOwner(${this.scope}, ${name}); ` +
+                `if (__owner === undefined) throw new Error("NameError: variable ${valueToken.name} is not defined"); ` +
+                `if (__owner.constat === true) throw new Error("ConstError: cannot assign to constant ${valueToken.name}"); ` +
+                `__owner.value = __applyType(__owner.value ${delta}, __owner.type); ` +
+                `return __unwrap(__owner.value); ` +
                 `})()`
             )
         }
@@ -91,6 +92,13 @@ class compiler {
                 .map(a => `__unwrap(${this.compileValue(a)})`)
                 .join(", ")
             return `functions[${JSON.stringify(valueToken.name)}](${args})`
+        }
+        if (valueToken.type === "CALL") {
+            const callee = this.compileValue(valueToken.callee)
+            const args = valueToken.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `__call(__unwrap(${callee}), [${args}])`
         }
         if (valueToken.type === "PROP_CALL") {
             const target = this.compileValue(valueToken.target)
@@ -150,19 +158,21 @@ class compiler {
             }
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
-            const typeExpr = type !== null ? JSON.stringify(type) : "__wt"
-            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${this.scope}[${JSON.stringify(node.name)}] = { __sjpp: true, type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            const typeExpr = type !== null ? JSON.stringify(type) : "__typeOf(__v)"
+            const name = JSON.stringify(node.name)
+            const holder = this.scopeDepth === 0 ? `variables[${name}]` : `this.${this.scope}[${name}]`
+            return `(() => { const __v = ${value}; const __wt = __typeOf(__v); const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${holder} = { __sjpp: true, type: __t, defType: __t, value: __val, createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
             const name = JSON.stringify(node.name)
             const value = this.compileValue(node.value)
             return (
-                `(() => { const __o = __varOwner(${this.scope}, ${name}); ` +
-                `if (__o === null) throw __err("NameError", "variable ${node.name} is not defined"); ` +
-                `if (__o[${name}].constat === true) throw __err("ConstError", "cannot assign to constant ${node.name}"); ` +
-                `const __v = ${value}; const __t = __o[${name}].defType ?? __typeOf(__v); ` +
-                `__o[${name}] = { __sjpp: true, type: __t, defType: __o[${name}].defType, value: __applyType(__unwrap(__v), __t), createdAt: __o[${name}].createdAt, constat: __o[${name}].constat }; })();\n`
+                `(() => { const __owner = __varOwner(${this.scope}, ${name}); ` +
+                `if (__owner === undefined) throw new Error("NameError: variable ${node.name} is not defined"); ` +
+                `if (__owner.constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}"); ` +
+                `const __v = ${value}; const __wt = __typeOf(__v); const __t = __owner.defType ?? __wt; const __val = __applyType(__unwrap(__v), __t); ` +
+                `__owner.value = __val; })();\n`
             )
         }
 
@@ -170,10 +180,10 @@ class compiler {
             const name = JSON.stringify(node.name)
             const delta = node.op === "++" ? "+ 1" : "- 1"
             return (
-                `(() => { const __o = __varOwner(${this.scope}, ${name}); ` +
-                `if (__o === null) throw __err("NameError", "variable ${node.name} is not defined"); ` +
-                `if (__o[${name}].constat === true) throw __err("ConstError", "cannot assign to constant ${node.name}"); ` +
-                `__o[${name}] = { __sjpp: true, type: __o[${name}].type, defType: __o[${name}].defType, value: __applyType(__o[${name}].value ${delta}, __o[${name}].type), createdAt: __o[${name}].createdAt, constat: __o[${name}].constat }; })();\n`
+                `(() => { const __owner = __varOwner(${this.scope}, ${name}); ` +
+                `if (__owner === undefined) throw new Error("NameError: variable ${node.name} is not defined"); ` +
+                `if (__owner.constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}"); ` +
+                `__owner.value = __applyType(__owner.value ${delta}, __owner.type); })();\n`
             )
         }
 
@@ -201,6 +211,14 @@ class compiler {
             return `__method(__unwrap(${target}), ${JSON.stringify(node.method)}, [${args}]);\n`
         }
 
+        if (node.type === "call-statement") {
+            const callee = this.compileValue(node.callee)
+            const args = node.args
+                .map(a => `__unwrap(${this.compileValue(a)})`)
+                .join(", ")
+            return `__call(__unwrap(${callee}), [${args}]);\n`
+        }
+
         if (node.type === "try-catch") {
             const bodyCode = node.body
                 .map(stmt => this.compileStatement(stmt))
@@ -209,21 +227,24 @@ class compiler {
             const catchBodyCode = node.catchBody
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
+            const holder = this.scopeDepth === 0 ? `variables[${catchVar}]` : `this.${this.scope}[${catchVar}]`
             return (
                 `try {\n${bodyCode}} catch (__e) {\n` +
-                `${this.scope}[${catchVar}] = { __sjpp: true, type: "Error", value: __e };\n` +
+                `${holder} = { __sjpp: true, type: "Error", value: __e, createdAt: new Date(Date.now()), constat: false };\n` +
                 `${catchBodyCode}}\n`
             )
         }
 
         if (node.type === "event-create") {
             const eventName = JSON.stringify(node.name)
-            const savedLoop = this.loopDepth
+            const saved = { scope: this.scopeDepth, loop: this.loopDepth }
+            this.scopeDepth++
             this.loopDepth = 0
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            this.loopDepth = savedLoop
+            this.scopeDepth = saved.scope
+            this.loopDepth = saved.loop
             return (
                 `events[${eventName}] = events[${eventName}] || [];\n` +
                 `events[${eventName}].push(() => {\n${body}});\n`
@@ -233,13 +254,12 @@ class compiler {
         if (node.type === "send") {
             const eventName = JSON.stringify(node.name)
             return (
-                `if (events[${eventName}] === undefined || events[${eventName}].length === 0) throw __err("EventError", "no handlers for event ${node.name}");\n` +
+                `if (events[${eventName}] === undefined || events[${eventName}].length === 0) throw new Error("EventError: no handlers for event ${node.name}");\n` +
                 `events[${eventName}].forEach(h => h());\n`
             )
         }
 
         if (node.type === "class-create") {
-            const outer = this.scope
             const declared = new Set(node.privateFields.map(f => f.name))
             const walkPrivate = (n) => {
                 if (n === null || typeof n !== "object") return
@@ -250,34 +270,36 @@ class compiler {
                 for (const key in n) walkPrivate(n[key])
             }
             for (const m of node.methods) for (const stmt of m.body) walkPrivate(stmt)
+            const saved = { scope: this.scopeDepth, loop: this.loopDepth }
+            this.scopeDepth++
+            this.loopDepth = 0
+            const makeParams = (params) => params
+                .map((p, idx) => `this.__sjppScope${this.scopeDepth}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .join("\n")
             const fieldsCode = node.privateFields
                 .map(f => f.init !== null ? `#${f.name} = __unwrap(${this.compileValue(f.init)});` : `#${f.name};`)
                 .join("\n")
-            const savedLoop = this.loopDepth
-            this.loopDepth = 0
-            const compileMethodBody = (m) => {
-                this.scopeDepth++
-                const inner = this.scope
-                const paramsCode = m.params
-                    .map((p, idx) => `${inner}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
-                    .join("\n")
-                const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
-                this.scopeDepth--
-                return `const ${inner} = Object.create(${outer});\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}`
-            }
             const ctor = node.methods.find(m => m.isCtor) || null
-            const ctorBodyCode = ctor ? compileMethodBody(ctor) : ""
+            const ctorParamsCode = ctor ? makeParams(ctor.params) : ""
+            const ctorBodyCode = ctor ? ctor.body.map(stmt => this.compileStatement(stmt)).join("") : ""
             const methodsCode = node.methods
                 .filter(m => !m.isCtor)
-                .map(m => `${JSON.stringify(m.name)}(...args) {\n${compileMethodBody(m)}}\n`)
+                .map(m => {
+                    const paramsCode = makeParams(m.params)
+                    const bodyCode = m.body.map(stmt => this.compileStatement(stmt)).join("")
+                    return `${JSON.stringify(m.name)}(...args) {\nconst __sjppScope${this.scopeDepth} = Object.create(this.__sjppScopeParent);\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
+                })
                 .join("")
-            this.loopDepth = savedLoop
+            this.scopeDepth = saved.scope
+            this.loopDepth = saved.loop
             return (
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
-                `${fieldsCode ? fieldsCode + "\n" : ""}` +
                 `constructor(...args) {\n` +
                 `this.__className = ${JSON.stringify(node.name)};\n` +
-                `${ctorBodyCode}}\n` +
+                `this.__sjppScopeParent = variables;\n` +
+                `this.__sjppScope${saved.scope + 1} = Object.create(variables);\n` +
+                `${fieldsCode ? fieldsCode + "\n" : ""}` +
+                `${ctorParamsCode ? ctorParamsCode + "\n" : ""}${ctorBodyCode}}\n` +
                 `${methodsCode}};\n`
             )
         }
@@ -311,23 +333,40 @@ class compiler {
         }
 
         if (node.type === "for") {
-            const savedLoop = this.loopDepth
-            this.loopDepth++
             const initCode = node.init.map(stmt => this.compileStatement(stmt)).join("")
             const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
+            this.loopDepth++
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth = savedLoop
+            this.loopDepth--
             const condLine = node.cond === null ? "" : `if (!__unwrap(${this.compileValue(node.cond)})) break;\n`
             return `${initCode}for (;;) {\n${condLine}${bodyCode}${actionCode}}\n`
         }
 
         if (node.type === "while") {
-            const savedLoop = this.loopDepth
             this.loopDepth++
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth = savedLoop
+            this.loopDepth--
             const condExpr = node.cond === null ? "true" : `__unwrap(${this.compileValue(node.cond)})`
             return `while (${condExpr}) {\n${bodyCode}}\n`
+        }
+
+        if (node.type === "foreach") {
+            const scopeName = `__sjppScope${this.scopeDepth + 1}`
+            const parentScope = this.scope
+            const itemsCode = this.compileValue(node.items)
+            this.scopeDepth++
+            this.loopDepth++
+            const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
+            this.loopDepth--
+            this.scopeDepth--
+            return (
+                `(() => { const __items = __unwrap(${itemsCode}); ` +
+                `if (!Array.isArray(__items) && typeof __items !== "string") throw __err("TypeError", "foreach expects a list or str"); ` +
+                `for (const __item of __items) { ` +
+                `const ${scopeName} = Object.create(${parentScope}); ` +
+                `${scopeName}[${JSON.stringify(node.name)}] = { __sjpp: true, type: __typeOf(__item), defType: __typeOf(__item), value: __applyType(__item, __typeOf(__item)), createdAt: new Date(Date.now()), constat: false }; ` +
+                `${bodyCode}} })();\n`
+            )
         }
 
         if (node.type === "break") {
@@ -345,20 +384,20 @@ class compiler {
         }
 
         if (node.type === "func-create") {
-            const outer = this.scope
-            const savedLoop = this.loopDepth
-            this.loopDepth = 0
+            const saved = { scope: this.scopeDepth, loop: this.loopDepth }
             this.scopeDepth++
-            const inner = this.scope
+            this.loopDepth = 0
+            const scopeName = `__sjppScope${this.scopeDepth}`
+            const parentScope = this.scope === "variables" ? "variables" : `this.__sjppScopeParent`
             const paramsCode = node.params
-                .map((p, idx) => `${inner}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
+                .map((p, idx) => `${scopeName}[${JSON.stringify(p)}] = { __sjpp: true, type: __typeOf(args[${idx}]), defType: __typeOf(args[${idx}]), value: __applyType(__unwrap(args[${idx}]), __typeOf(args[${idx}])), createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            this.scopeDepth--
-            this.loopDepth = savedLoop
-            return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${inner} = Object.create(${outer});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
+            this.scopeDepth = saved.scope
+            this.loopDepth = saved.loop
+            return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${scopeName} = Object.create(${this.scope});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
         }
 
         if (node.type === "import") {
@@ -409,6 +448,8 @@ class compiler {
         const settings = {
             ...this.settings
         }
+        this.scopeDepth = 0
+        this.loopDepth = 0
         let result = `
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
@@ -418,15 +459,20 @@ const __unwrap = (v) => __isWrapped(v) ? v.value : v;
 const __typeOf = (v) => __isWrapped(v) ? v.type : null;
 const __typed = (v, t) => ({ __sjpp: true, type: t ?? __typeOf(v), value: __unwrap(v) });
 const __mkList = (items) => ({ __sjpp: true, type: "list", value: items.map(v => __unwrap(v)) });
-const __mkObject = (obj) => { const o = {}; for (const k in obj) o[k] = __unwrap(obj[k]); return { __sjpp: true, type: "object", value: o } };
+const __mkObject = (obj) => { const o = Object.create(null); for (const k in obj) o[k] = __unwrap(obj[k]); return { __sjpp: true, type: "object", value: o } };
 const __err = (type, message) => { const e = new Error(message); e.type = type; return e; };
+const throwNameError = (name) => { throw __err("NameError", "variable " + name + " is not defined"); };
 const __varOwner = (scope, name) => {
     let s = scope;
-    while (s !== null && s !== undefined && s !== Object.prototype) {
-        if (Object.prototype.hasOwnProperty.call(s, name)) return s;
+    while (s !== undefined && s !== null) {
+        if (s[name] !== undefined) return s[name];
         s = Object.getPrototypeOf(s);
     }
-    return null;
+    return undefined;
+};
+const __call = (f, args) => {
+    if (typeof f !== "function") throw __err("TypeError", "cannot call non-function value");
+    return f(...args);
 };
 const __idx = (l, i) => {
     if (!Array.isArray(l) && typeof l !== "string") throw __err("TypeError", "cannot index non-list value");
@@ -444,6 +490,34 @@ const __idxSet = (l, i, v) => {
 const __method = (target, name, args) => {
     if (typeof target === "object" && target !== null && typeof target[name] === "function") {
         return target[name](...args);
+    }
+    if (typeof target === "string") {
+        if (name === "length") return target.length;
+        if (name === "split") {
+            if (args.length !== 1) throw __err("ArgumentError", "split expects 1 argument, got " + args.length);
+            return target.split(args[0]);
+        }
+        if (name === "replace") {
+            if (args.length !== 2) throw __err("ArgumentError", "replace expects 2 arguments, got " + args.length);
+            const idx = target.indexOf(args[0]);
+            if (idx === -1) return target;
+            return target.slice(0, idx) + args[1] + target.slice(idx + args[0].length);
+        }
+        if (name === "replaceAll") {
+            if (args.length !== 2) throw __err("ArgumentError", "replaceAll expects 2 arguments, got " + args.length);
+            return target.split(args[0]).join(args[1]);
+        }
+        if (name === "upper") {
+            return target.toUpperCase();
+        }
+        if (name === "lower") {
+            return target.toLowerCase();
+        }
+        if (name === "contains") {
+            if (args.length !== 1) throw __err("ArgumentError", "contains expects 1 argument, got " + args.length);
+            return target.includes(args[0]);
+        }
+        throw __err("PropertyError", "no method \\"" + name + "\\" on str");
     }
     if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
     if (name === "push") {
@@ -488,6 +562,7 @@ const __prop = (o, k) => {
 };
 const __propSet = (o, k, v) => {
     if (o === null || typeof o !== "object" || Array.isArray(o) || typeof o === "string") throw __err("TypeError", "cannot set property of non-object");
+    if (k === "__proto__") throw __err("PropertyError", "cannot set property \\"__proto__\\"");
     o[k] = v;
 };
 const __clampNum = (n, b) => {
