@@ -13,6 +13,16 @@ const typeMap = {
     "int48": "int48",
     "int56": "int56",
     "int64": "int64",
+    "num4": "num4",
+    "num8": "num8",
+    "num16": "num16",
+    "num24": "num24",
+    "num32": "num32",
+    "num40": "num40",
+    "num48": "num48",
+    "num56": "num56",
+    "num64": "num64",
+    "num": "num",
     "char": "str8",
     "str": "str",
     "str8": "str8",
@@ -41,11 +51,6 @@ class compiler {
         this.loopDepth = 0
     }
 
-    // ссылка на текущий скоуп для генерируемого кода.
-    // на верхнем уровне — variables; внутри функций/методов — локальная const,
-    // объявленная в начале тела функции/метода/итерации foreach.
-    // префикс this. НЕ нужен: скоупы соединяются через Object.create,
-    // а вложенность разрешается лексически (замыкание).
     get scope () {
         return this.scopeDepth === 0 ? "variables" : `__sjppScope${this.scopeDepth}`
     }
@@ -497,6 +502,7 @@ class compiler {
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
 const __INT_BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64 };
+const __NUM_BITS = { num4: 4, num8: 8, num16: 16, num24: 24, num32: 32, num40: 40, num48: 48, num56: 56, num64: 64 };
 const __isWrapped = (v) => v !== null && typeof v === "object" && v.__sjpp === true;
 const __unwrap = (v) => __isWrapped(v) ? v.value : v;
 const __typeOf = (v) => __isWrapped(v) ? v.type : null;
@@ -614,7 +620,14 @@ const __clampNum = (n, b) => {
     const size = 2 ** b;
     return ((num % size) + size) % size;
 };
-const __applyType = (v, t) => (__INT_BITS[t] !== undefined ? __clampNum(v, __INT_BITS[t]) : v);
+const __applyType = (v, t) => {
+    if (t === "int" && typeof v === "number") return Math.trunc(v);
+    if (__INT_BITS[t] !== undefined) {
+        const clamped = __clampNum(v, __INT_BITS[t]);
+        return t.startsWith("int") ? Math.trunc(clamped) : clamped;
+    }
+    return v;
+};
 const __arith = (op, l, r) => {
     const lv = __unwrap(l);
     const rv = __unwrap(r);
