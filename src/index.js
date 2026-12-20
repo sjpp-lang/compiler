@@ -45,7 +45,7 @@ class compiler {
     // на верхнем уровне — variables; внутри функций/методов — локальная const,
     // объявленная в начале тела функции/метода/итерации foreach.
     // префикс this. НЕ нужен: скоупы соединяются через Object.create,
-    // а вложенность resolves лексически (замыкание).
+    // а вложенность разрешается лексически (замыкание).
     get scope () {
         return this.scopeDepth === 0 ? "variables" : `__sjppScope${this.scopeDepth}`
     }
@@ -224,6 +224,10 @@ class compiler {
             return `__call(__unwrap(${callee}), [${args}]);\n`
         }
 
+        if (node.type === "throw") {
+            return `throw __unwrap(${this.compileValue(node.value)});\n`
+        }
+
         if (node.type === "try-catch") {
             const bodyCode = node.body
                 .map(stmt => this.compileStatement(stmt))
@@ -235,18 +239,18 @@ class compiler {
             const holder = `${this.scope}[${catchVar}]`
             return (
                 `try {\n${bodyCode}} catch (__e) {\n` +
-                `${holder} = { __sjpp: true, type: "Error", value: __e, createdAt: new Date(Date.now()), constat: false };\n` +
+                `${holder} = { __sjpp: true, type: __typeofValue(__e) ?? "Error", value: __e, createdAt: new Date(Date.now()), constat: false };\n` +
                 `${catchBodyCode}}\n`
             )
         }
 
         if (node.type === "event-create") {
             const eventName = JSON.stringify(node.name)
+            const parentScope = this.scope
             const saved = { scope: this.scopeDepth, loop: this.loopDepth }
             this.scopeDepth++
             this.loopDepth = 0
             const scopeName = `__sjppScope${this.scopeDepth}`
-            const parentScope = this.scope
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
@@ -280,7 +284,7 @@ class compiler {
             }
             for (const m of node.methods) for (const stmt of m.body) walkPrivate(stmt)
             const saved = { scope: this.scopeDepth, loop: this.loopDepth }
-            const globalParent = this.scope === "variables" ? "variables" : this.scope
+            const globalParent = this.scope
             this.scopeDepth++
             this.loopDepth = 0
             const scopeName = `__sjppScope${this.scopeDepth}`
@@ -527,9 +531,9 @@ const __method = (target, name, args) => {
             if (args.length !== 1) throw __err("ArgumentError", "contains expects 1 argument, got " + args.length);
             return target.includes(args[0]);
         }
-        throw __err("PropertyError", "no method \\\"" + name + "\\\" on str");
+        throw __err("PropertyError", "no method \\"" + name + "\\" on str");
     }
-    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\\"" + name + "\\\" on non-list value");
+    if (!Array.isArray(target)) throw __err("TypeError", "cannot call method \\"" + name + "\\" on non-list value");
     if (name === "push") {
         for (const a of args) target.push(a);
         return target.length;
@@ -559,20 +563,20 @@ const __method = (target, name, args) => {
         if (args.length !== 1) throw __err("ArgumentError", "indexOf expects 1 argument, got " + args.length);
         return target.indexOf(args[0]);
     }
-    throw __err("PropertyError", "no method \\\"" + name + "\\\" on list");
+    throw __err("PropertyError", "no method \\"" + name + "\\" on list");
 };
 const __prop = (o, k) => {
     if (typeof o === "string" || Array.isArray(o)) {
         if (k === "length") return o.length;
-        throw __err("PropertyError", "no property \\\"" + k + "\\\" on " + (typeof o === "string" ? "str" : "list"));
+        throw __err("PropertyError", "no property \\"" + k + "\\" on " + (typeof o === "string" ? "str" : "list"));
     }
     if (o === null || typeof o !== "object") throw __err("TypeError", "cannot read property of non-object");
-    if (!(k in o)) throw __err("PropertyError", "no property \\\"" + k + "\\\"");
+    if (!(k in o)) throw __err("PropertyError", "no property \\"" + k + "\\"");
     return o[k];
 };
 const __propSet = (o, k, v) => {
     if (o === null || typeof o !== "object" || Array.isArray(o) || typeof o === "string") throw __err("TypeError", "cannot set property of non-object");
-    if (k === "__proto__") throw __err("PropertyError", "cannot set property \\\"__proto__\\\"");
+    if (k === "__proto__") throw __err("PropertyError", "cannot set property \\"__proto__\\"");
     o[k] = v;
 };
 const __clampNum = (n, b) => {
@@ -611,15 +615,19 @@ let variables = {};
 let functions = {};
 let events = {};
 let classes = {};
-functions["typeof"] = (v) => {
-    if (v === undefined) throw __err("NameError", "variable is not defined");
+const __typeofValue = (v) => {
     if (__isWrapped(v)) return v.type;
     if (v !== null && typeof v === "object" && v.__className !== undefined) return v.__className;
+    if (v instanceof Error) return "Error";
     if (Array.isArray(v)) return "list";
     if (typeof v === "number") return "int";
     if (typeof v === "string") return "str";
     if (typeof v === "boolean") return "bool";
     return null;
+};
+functions["typeof"] = (v) => {
+    if (v === undefined) throw __err("NameError", "variable is not defined");
+    return __typeofValue(v);
 };
 functions["join"] = (...parts) => {
     if (parts.length < 2) throw __err("ArgumentError", "join expects at least 2 arguments");
@@ -629,24 +637,28 @@ functions["join"] = (...parts) => {
 };
 classes["Error"] = class {
     constructor (m) {
+        this.__className = "Error"
         this.type = "error"
-        this.value = { type: "", message: m, createdAt: new Date() }
+        this.value = { type: "error", message: m, createdAt: new Date() }
     }
 }
 classes["TypeError"] = class {
     constructor (m) {
+        this.__className = "TypeError"
         this.type = "error"
         this.value = { type: "typeerror", message: m, createdAt: new Date() }
     }
 }
 classes["NameError"] = class {
     constructor (m) {
+        this.__className = "NameError"
         this.type = "error"
         this.value = { type: "nameerror", message: m, createdAt: new Date() }
     }
 }
 classes["SyntaxError"] = class {
     constructor (m) {
+        this.__className = "SyntaxError"
         this.type = "error"
         this.value = { type: "syntaxerror", message: m, createdAt: new Date() }
     }
