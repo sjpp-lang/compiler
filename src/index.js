@@ -796,6 +796,55 @@ classes["SyntaxError"] = class {
         this.value = { type: "syntaxerror", message: __unwrap(m), createdAt: new Date() }
     }
 }
+classes["IndexError"] = class {
+    constructor (m) {
+        this.__className = "IndexError"
+        this.type = "error"
+        this.value = { type: "indexerror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["ArgumentError"] = class {
+    constructor (m) {
+        this.__className = "ArgumentError"
+        this.type = "error"
+        this.value = { type: "argumenterror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["PropertyError"] = class {
+    constructor (m) {
+        this.__className = "PropertyError"
+        this.type = "error"
+        this.value = { type: "propertyerror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["ConstError"] = class {
+    constructor (m) {
+        this.__className = "ConstError"
+        this.type = "error"
+        this.value = { type: "consterror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["EventError"] = class {
+    constructor (m) {
+        this.__className = "EventError"
+        this.type = "error"
+        this.value = { type: "eventerror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["CompilerError"] = class {
+    constructor (m) {
+        this.__className = "CompilerError"
+        this.type = "error"
+        this.value = { type: "compilererror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
+classes["PrivateError"] = class {
+    constructor (m) {
+        this.__className = "PrivateError"
+        this.type = "error"
+        this.value = { type: "privateerror", message: __unwrap(m), createdAt: new Date() }
+    }
+}
 const __rawLibs = globalThis.__sjppLibs || {};
 const __libs = {};
 for (const name in __rawLibs) {
