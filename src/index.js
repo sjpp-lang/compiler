@@ -8,7 +8,7 @@ const typeMap = {
     "int4": "int4",
     "int8": "int8",
     "int16": "int16",
-    "int24": "int2ы4",
+    "int24": "int24",
     "int32": "int32",
     "int40": "int40",
     "int48": "int48",
