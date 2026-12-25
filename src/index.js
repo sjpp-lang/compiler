@@ -2,7 +2,7 @@ import { sysLib } from "./libs.js"
 
 const typeMap = {
     "universal": null,
-    "uni": null,
+    "uni": null, // analog universal
     "const": null,
     "int": "int",
     "int4": "int4",
@@ -59,6 +59,7 @@ class compiler {
         return this.scopeDepth === 0 ? "variables" : `__sjppScope${this.scopeDepth}`
     }
 
+    // возвращает модуль из sysLib: объект как есть, класс - инстанс с кешем
     _module (name) {
         const raw = sysLib[name]
         if (raw === undefined) {
@@ -96,7 +97,7 @@ class compiler {
                     if (mod.classes !== undefined && mod.classes !== null && typeof mod.classes === "object") {
                         for (const className of Object.keys(mod.classes)) this.libClasses.add(n.as + "_" + className)
                     }
-                } catch (e) { }
+                } catch (e) { /* unknown module - ошибка упадёт позже в compileStatement */ }
             }
             if (n.type === "import-from") {
                 try {
@@ -105,7 +106,7 @@ class compiler {
                     if (exp !== undefined && exp !== null && typeof exp === "object" && typeof exp[n.key] === "function") {
                         this.libFuncs.add(n.as)
                     }
-                } catch (e) { }
+                } catch (e) { /* аналогично */ }
             }
             for (const k in n) walk(n[k])
         }
@@ -600,6 +601,8 @@ class compiler {
         this.labelCount = 0
         this.collectLibCalls(parsed)
         let result = `
+/* Compiled with SJP++ Compiler
+SJP++ is new programming language. */
 const __BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64, num4: 4, num8: 8, num16: 16, num24: 24, num32: 32, num40: 40, num48: 48, num56: 56, num64: 64 };
 const __isWrapped = (v) => v !== null && typeof v === "object" && v.__sjpp === true;
 const __unwrap = (v) => __isWrapped(v) ? v.value : v;
