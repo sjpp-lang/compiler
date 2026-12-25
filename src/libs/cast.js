@@ -1,12 +1,22 @@
 const clampBits = (n, b) => {
     const num = Number(n)
-    if (Number.isNaN(num)) return 0
+    if (Number.isNaN(num)) {
+        throw new Error(`CastError: cannot cast to int${b}: ${n}`)
+    }
     const size = 2 ** b
     return ((num % size) + size) % size
 }
 
 const wrap = (type, value) => {
     return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
+}
+
+const wrapRaw = (i) => {
+    if (Array.isArray(i)) return wrap("list", i.map(wrapRaw))
+    if (i !== null && typeof i === "object") return wrap("object", i)
+    if (typeof i === "number") return wrap(Number.isInteger(i) ? "int" : "num", i)
+    if (typeof i === "boolean") return wrap("bool", i)
+    return wrap("str", String(i ?? null))
 }
 
 const CastSJPP = class {
@@ -17,10 +27,14 @@ const CastSJPP = class {
                 return wrap("str", String(v))
             },
             "int": (v) => {
-                return wrap("int", Math.trunc(Number(v)))
+                const n = Number(v)
+                if (Number.isNaN(n)) throw new Error(`CastError: cannot cast to int: ${v}`)
+                return wrap("int", Math.trunc(n))
             },
             "num": (v) => {
-                return wrap("num", Number(v))
+                const n = Number(v)
+                if (Number.isNaN(n)) throw new Error(`CastError: cannot cast to num: ${v}`)
+                return wrap("num", n)
             },
             "bool": (v) => {
                 return wrap("bool", Boolean(v))
@@ -73,10 +87,7 @@ const CastSJPP = class {
             "list": (v) => {
                 if (v !== null && typeof v === "object" && v.__sjpp === true && Array.isArray(v.value)) return v
                 const items = Array.isArray(v) ? v : [v]
-                return wrap("list", items.map(i => {
-                    if (i !== null && typeof i === "object" && i.__sjpp === true) return i
-                    return wrap(i === undefined ? null : (typeof i === "number" ? (Number.isInteger(i) ? "int" : "num") : typeof i === "boolean" ? "bool" : "str"), i)
-                }))
+                return wrap("list", items.map(wrapRaw))
             }
         }
     }

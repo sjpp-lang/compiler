@@ -23,6 +23,11 @@ const ConsoleSJPP = class {
         }
         this.exports = {
             write: (msg) => {
+                if (!cfg.enableConsole) return msg
+                if (cfg.customConsole) {
+                    if (typeof cfg.customConsole.log === "function") return cfg.customConsole.log(msg)
+                    return msg
+                }
                 console.log(msg)
                 return msg
             }
