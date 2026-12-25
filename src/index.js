@@ -2,7 +2,7 @@ import { sysLib } from "./libs.js"
 
 const typeMap = {
     "universal": null,
-    "uni": null, // analog universal
+    "uni": null,
     "const": null,
     "int": "int",
     "int4": "int4",
@@ -49,8 +49,8 @@ class compiler {
         this.settings = settings
         this.libInstances = {}
         this.scopeDepth = 0
-        this.loopDepth = 0
-        this.switchDepth = 0
+        this.jumpTargets = []
+        this.labelCount = 0
         this.libFuncs = new Set()
         this.libClasses = new Set()
     }
@@ -59,7 +59,6 @@ class compiler {
         return this.scopeDepth === 0 ? "variables" : `__sjppScope${this.scopeDepth}`
     }
 
-    // возвращает модуль из sysLib: объект как есть, класс - инстанс с кешем
     _module (name) {
         const raw = sysLib[name]
         if (raw === undefined) {
@@ -97,7 +96,7 @@ class compiler {
                     if (mod.classes !== undefined && mod.classes !== null && typeof mod.classes === "object") {
                         for (const className of Object.keys(mod.classes)) this.libClasses.add(n.as + "_" + className)
                     }
-                } catch (e) { /* unknown module - ошибка упадёт позже в compileStatement */ }
+                } catch (e) { }
             }
             if (n.type === "import-from") {
                 try {
@@ -106,7 +105,7 @@ class compiler {
                     if (exp !== undefined && exp !== null && typeof exp === "object" && typeof exp[n.key] === "function") {
                         this.libFuncs.add(n.as)
                     }
-                } catch (e) { /* аналогично */ }
+                } catch (e) { }
             }
             for (const k in n) walk(n[k])
         }
@@ -236,9 +235,10 @@ class compiler {
             const value = this.compileValue(node.value)
             const constat = node.prefix === "const" ? "true" : "false"
             const typeExpr = type !== null ? JSON.stringify(type) : "__typeOf(__v)"
+            const defTypeExpr = type !== null ? JSON.stringify(type) : "null"
             const name = JSON.stringify(node.name)
             const holder = `${this.scope}[${name}]`
-            return `(() => { const __v = ${value}; const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${holder} = { type: __t, defType: __t, value: __wrapF(__val, __t), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            return `(() => { const __v = ${value}; const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${holder} = { type: __t, defType: ${defTypeExpr}, value: __wrapF(__val, __t), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
         }
 
         if (node.type === "assign") {
@@ -319,17 +319,15 @@ class compiler {
         if (node.type === "event-create") {
             const eventName = JSON.stringify(node.name)
             const parentScope = this.scope
-            const saved = { scope: this.scopeDepth, loop: this.loopDepth, sw: this.switchDepth }
             this.scopeDepth++
-            this.loopDepth = 0
-            this.switchDepth = 0
+            const savedTargets = this.jumpTargets
+            this.jumpTargets = []
             const scopeName = `__sjppScope${this.scopeDepth}`
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            this.scopeDepth = saved.scope
-            this.loopDepth = saved.loop
-            this.switchDepth = saved.sw
+            this.scopeDepth--
+            this.jumpTargets = savedTargets
             return (
                 `events[${eventName}] = events[${eventName}] || [];\n` +
                 `events[${eventName}].push(() => {\n` +
@@ -357,11 +355,10 @@ class compiler {
                 for (const key in n) walkPrivate(n[key])
             }
             for (const m of node.methods) for (const stmt of m.body) walkPrivate(stmt)
-            const saved = { scope: this.scopeDepth, loop: this.loopDepth, sw: this.switchDepth }
             const globalParent = this.scope
             this.scopeDepth++
-            this.loopDepth = 0
-            this.switchDepth = 0
+            const savedTargets = this.jumpTargets
+            this.jumpTargets = []
             const scopeName = `__sjppScope${this.scopeDepth}`
             const makeParams = (params) => params
                 .map((p, idx) => `const __pw${idx} = __wrapIf(args[${idx}]); ${scopeName}[${JSON.stringify(p)}] = { type: __typeOf(__pw${idx}), defType: __typeOf(__pw${idx}), value: __pw${idx}, createdAt: new Date(Date.now()), constat: false };`)
@@ -380,9 +377,8 @@ class compiler {
                     return `${JSON.stringify(m.name)}(...args) {\nconst ${scopeName} = Object.create(${globalParent});\n${paramsCode ? paramsCode + "\n" : ""}${bodyCode}}\n`
                 })
                 .join("")
-            this.scopeDepth = saved.scope
-            this.loopDepth = saved.loop
-            this.switchDepth = saved.sw
+            this.scopeDepth--
+            this.jumpTargets = savedTargets
             return (
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
                 `constructor(...args) {\n` +
@@ -425,27 +421,30 @@ class compiler {
 
         if (node.type === "for") {
             const initCode = node.init.map(stmt => this.compileStatement(stmt)).join("")
-            const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth++
+            const n = this.labelCount++
+            const brkLabel = `__sjppLoop${n}`
+            const contLabel = `__sjppCont${n}`
+            this.jumpTargets.push({ kind: "for", break: brkLabel, continue: contLabel })
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth--
+            const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
+            this.jumpTargets.pop()
             const condLine = node.cond === null ? "" : `if (!__unwrap(${this.compileValue(node.cond)})) break;\n`
-            return `${initCode}for (;;) {\n${condLine}${bodyCode}${actionCode}}\n`
+            return `${initCode}${brkLabel}: for (;;) {\n${condLine}${contLabel}: {\n${bodyCode}}\n${actionCode}}\n`
         }
 
         if (node.type === "while") {
-            this.loopDepth++
+            this.jumpTargets.push({ kind: "loop", break: "plain", continue: "plain" })
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth--
+            this.jumpTargets.pop()
             const condExpr = node.cond === null ? "true" : `__unwrap(${this.compileValue(node.cond)})`
             return `while (${condExpr}) {\n${bodyCode}}\n`
         }
 
         if (node.type === "repeat") {
             const timesCode = this.compileValue(node.times)
-            this.loopDepth++
+            this.jumpTargets.push({ kind: "loop", break: "plain", continue: "plain" })
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth--
+            this.jumpTargets.pop()
             return (
                 `(() => { const __n = Math.trunc(Number(__unwrap(${timesCode}))); ` +
                 `if (Number.isNaN(__n)) throw __err("TypeError", "repeat expects a number"); ` +
@@ -455,23 +454,22 @@ class compiler {
 
         if (node.type === "switch") {
             const valueCode = this.compileValue(node.value)
+            const swLabel = `__sjppSwitch${this.labelCount++}`
+            this.jumpTargets.push({ kind: "switch", break: swLabel })
             const buildBranch = (idx) => {
                 if (idx >= node.cases.length) {
                     if (node.else === null) return ""
-                    this.switchDepth++
-                    const elseCode = node.else.map(stmt => this.compileStatement(stmt)).join("")
-                    this.switchDepth--
-                    return `else {\n${elseCode}}\n`
+                    return `else {\n${node.else.map(stmt => this.compileStatement(stmt)).join("")}}\n`
                 }
                 const c = node.cases[idx]
-                this.switchDepth++
                 const bodyCode = c.body.map(stmt => this.compileStatement(stmt)).join("")
-                this.switchDepth--
                 const head = `if (__sv === __unwrap(${this.compileValue(c.cond)})) {\n${bodyCode}}\n`
                 const tail = buildBranch(idx + 1)
                 return tail === "" ? head : head + `else ${tail}`
             }
-            return `(() => { const __sv = __unwrap(${valueCode}); __sjppSwitch: { ${buildBranch(0)}} })();\n`
+            const branches = buildBranch(0)
+            this.jumpTargets.pop()
+            return `(() => { const __sv = __unwrap(${valueCode}); ${swLabel}: { ${branches}} })();\n`
         }
 
         if (node.type === "foreach") {
@@ -479,9 +477,9 @@ class compiler {
             const parentScope = this.scope
             const itemsCode = this.compileValue(node.items)
             this.scopeDepth++
-            this.loopDepth++
+            this.jumpTargets.push({ kind: "loop", break: "plain", continue: "plain" })
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
-            this.loopDepth--
+            this.jumpTargets.pop()
             this.scopeDepth--
             return (
                 `(() => { const __items = __unwrap(${itemsCode}); ` +
@@ -495,25 +493,26 @@ class compiler {
         }
 
         if (node.type === "break") {
-            if (this.loopDepth === 0 && this.switchDepth === 0) {
+            const top = this.jumpTargets[this.jumpTargets.length - 1]
+            if (top === undefined) {
                 throw new Error(`CompilerError: break outside loop or switch`)
             }
-            return this.loopDepth > 0 ? `break;\n` : `break __sjppSwitch;\n`
+            return top.break === "plain" ? `break;\n` : `break ${top.break};\n`
         }
 
         if (node.type === "continue") {
-            if (this.loopDepth === 0) {
+            const loopCtx = [...this.jumpTargets].reverse().find(c => c.kind === "for" || c.kind === "loop")
+            if (loopCtx === undefined) {
                 throw new Error(`CompilerError: continue outside loop`)
             }
-            return `continue;\n`
+            return loopCtx.continue === "plain" ? `continue;\n` : `break ${loopCtx.continue};\n`
         }
 
         if (node.type === "func-create") {
-            const saved = { scope: this.scopeDepth, loop: this.loopDepth, sw: this.switchDepth }
             const parentScope = this.scope
             this.scopeDepth++
-            this.loopDepth = 0
-            this.switchDepth = 0
+            const savedTargets = this.jumpTargets
+            this.jumpTargets = []
             const scopeName = `__sjppScope${this.scopeDepth}`
             const paramsCode = node.params
                 .map((p, idx) => `const __pw${idx} = __wrapIf(args[${idx}]); ${scopeName}[${JSON.stringify(p)}] = { type: __typeOf(__pw${idx}), defType: __typeOf(__pw${idx}), value: __pw${idx}, createdAt: new Date(Date.now()), constat: false };`)
@@ -521,9 +520,8 @@ class compiler {
             const body = node.body
                 .map(stmt => this.compileStatement(stmt))
                 .join("")
-            this.scopeDepth = saved.scope
-            this.loopDepth = saved.loop
-            this.switchDepth = saved.sw
+            this.scopeDepth--
+            this.jumpTargets = savedTargets
             return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${scopeName} = Object.create(${parentScope});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
         }
 
@@ -598,12 +596,10 @@ class compiler {
             ...this.settings
         }
         this.scopeDepth = 0
-        this.loopDepth = 0
-        this.switchDepth = 0
+        this.jumpTargets = []
+        this.labelCount = 0
         this.collectLibCalls(parsed)
         let result = `
-/* Compiled with SJP++ Compiler
-SJP++ is new programming language. */
 const __BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64, num4: 4, num8: 8, num16: 16, num24: 24, num32: 32, num40: 40, num48: 48, num56: 56, num64: 64 };
 const __isWrapped = (v) => v !== null && typeof v === "object" && v.__sjpp === true;
 const __unwrap = (v) => __isWrapped(v) ? v.value : v;
@@ -887,14 +883,14 @@ classes["ArgumentError"] = class {
 classes["PropertyError"] = class {
     constructor (m) {
         this.__className = "PropertyError"
-        this.type = "error"
+        this.type = "propertyerror"
         this.value = { type: "propertyerror", message: __unwrap(m), createdAt: new Date() }
     }
 }
 classes["ConstError"] = class {
     constructor (m) {
         this.__className = "ConstError"
-        this.type = "error"
+        this.type = "consterror"
         this.value = { type: "consterror", message: __unwrap(m), createdAt: new Date() }
     }
 }
