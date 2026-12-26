@@ -1,9 +1,8 @@
+import getSettings from "../util/settings.js"
+
 const ConsoleSJPP = class {
     constructor (settings = {}) {
-        const cfg = {
-            enableConsole: settings.enableConsole !== false,
-            customConsole: settings.customConsole || null
-        }
+        const cfg = getSettings(settings)
         this.functions = {
             "log": (...l) => {
                 if (!cfg.enableConsole) return

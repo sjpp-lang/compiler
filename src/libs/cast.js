@@ -1,3 +1,5 @@
+import getSettings from "../util/settings.js"
+
 const clampBits = (n, b) => {
     const num = Number(n)
     if (Number.isNaN(num)) {
@@ -26,7 +28,7 @@ const wrapRaw = (i) => {
 
 const CastSJPP = class {
     constructor (settings = {}) {
-        this.settings = settings
+        this.settings = getSettings(settings)
         this.functions = {
             "str": (v) => {
                 return wrap("str", String(v))
