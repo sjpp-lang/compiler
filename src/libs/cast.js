@@ -7,6 +7,11 @@ const clampBits = (n, b) => {
     return ((num % size) + size) % size
 }
 
+const castToStrx = (value, bits) => {
+    const bytes = new TextEncoder().encode(String(value))
+    return new TextDecoder().decode(bytes.slice(0, bits / 8))
+}
+
 const wrap = (type, value) => {
     return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
 }
@@ -51,21 +56,15 @@ const CastSJPP = class {
                 }
                 return wrap("base64", encoded)
             },
-            "char": (v) => {
-                const s = String(v)
-                return wrap("str8", [...s][0] ?? "")
-            },
-            "str8": (v) => {
-                const s = String(v)
-                return wrap("str8", [...s][0] ?? "")
-            },
-            "str16": (v) => wrap("str16", [...String(v)].slice(0, 2).join("")),
-            "str24": (v) => wrap("str24", [...String(v)].slice(0, 3).join("")),
-            "str32": (v) => wrap("str32", [...String(v)].slice(0, 4).join("")),
-            "str40": (v) => wrap("str40", [...String(v)].slice(0, 5).join("")),
-            "str48": (v) => wrap("str48", [...String(v)].slice(0, 6).join("")),
-            "str56": (v) => wrap("str56", [...String(v)].slice(0, 7).join("")),
-            "str64": (v) => wrap("str64", [...String(v)].slice(0, 8).join("")),
+            "char": (v) => wrap("str8", castToStrx(v, 8)),
+            "str8": (v) => wrap("str8", castToStrx(v, 8)),
+            "str16": (v) => wrap("str16", castToStrx(v, 16)),
+            "str24": (v) => wrap("str24", castToStrx(v, 24)),
+            "str32": (v) => wrap("str32", castToStrx(v, 32)),
+            "str40": (v) => wrap("str40", castToStrx(v, 40)),
+            "str48": (v) => wrap("str48", castToStrx(v, 48)),
+            "str56": (v) => wrap("str56", castToStrx(v, 56)),
+            "str64": (v) => wrap("str64", castToStrx(v, 64)),
             "int4": (v) => wrap("int4", Math.trunc(clampBits(v, 4))),
             "int8": (v) => wrap("int8", Math.trunc(clampBits(v, 8))),
             "int16": (v) => wrap("int16", Math.trunc(clampBits(v, 16))),
@@ -88,7 +87,8 @@ const CastSJPP = class {
                 if (v !== null && typeof v === "object" && v.__sjpp === true && Array.isArray(v.value)) return v
                 const items = Array.isArray(v) ? v : [v]
                 return wrap("list", items.map(wrapRaw))
-            }
+            },
+            "array": (v) => this.functions.list(v)
         }
     }
 }
