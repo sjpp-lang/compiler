@@ -14,7 +14,7 @@ const SceneSJPP = class {
             },
             renderScene: async (render, scene, param) => {
                 if (!cfg.enableScene) return
-                const rend = new render(scene, param)
+                const rend = new render(scene.value, param.value)
                 await rend.render()
             }
         }
