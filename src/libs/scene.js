@@ -4,7 +4,6 @@ const wrap = (type, value) => {
     return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
 }
 
-// разворачивает обёрнутое значение в сырое (безопасно и для уже сырых)
 const un = (v) => (v !== null && typeof v === "object" && v.__sjpp === true) ? un(v.value) : v
 
 const SceneSJPP = class {
