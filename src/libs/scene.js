@@ -18,7 +18,7 @@ const SceneSJPP = class {
                 await rend.render()
             }
         }
-        this.clasess = {
+        this.classes = {
             scene: class {
                 constructor (data) {
                     if (!cfg.enableScene) return
