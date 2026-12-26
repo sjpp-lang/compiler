@@ -165,6 +165,12 @@ class compiler {
                 `})()`
             )
         }
+        if (valueToken.type === "POST_INCDEC") {
+            // по дизайну языка постфиксные ++/-- не возвращают значение:
+            // они допустимы только как инструкция (парсер превращает их в incdec),
+            // а здесь мы попадаем только если постфикс использован внутри выражения
+            throw new Error(`CompilerError: postfix "${valueToken.op}" does not return a value; use prefix form (${valueToken.op}${valueToken.name}) instead`)
+        }
         if (valueToken.type === "FUNC_CALL") {
             if (valueToken.name === "typeof") {
                 const args = valueToken.args
@@ -239,7 +245,13 @@ class compiler {
             const defTypeExpr = type !== null ? JSON.stringify(type) : "null"
             const name = JSON.stringify(node.name)
             const holder = `${this.scope}[${name}]`
-            return `(() => { const __v = ${value}; const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ${holder} = { type: __t, defType: ${defTypeExpr}, value: __wrapF(__val, __t), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            return (
+                `(() => { ` +
+                `const __prev = Object.hasOwn(${this.scope}, ${name}) ? ${this.scope}[${name}] : undefined; ` +
+                `if (__prev !== undefined && __prev.constat === true) throw __err("ConstError", "cannot redeclare constant ${node.name}"); ` +
+                `const __v = ${value}; const __t = ${typeExpr}; const __val = __applyType(__unwrap(__v), __t); ` +
+                `${holder} = { type: __t, defType: ${defTypeExpr}, value: __wrapF(__val, __t), createdAt: new Date(Date.now()), constat: ${constat} }; })();\n`
+            )
         }
 
         if (node.type === "assign") {
