@@ -4,17 +4,20 @@ const wrap = (type, value) => {
     return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
 }
 
+// разворачивает обёрнутое значение в сырое (безопасно и для уже сырых)
+const un = (v) => (v !== null && typeof v === "object" && v.__sjpp === true) ? un(v.value) : v
+
 const SceneSJPP = class {
     constructor (settings = {}) {
         const cfg = getSettings(settings)
         this.functions = {
             sceneOfSprite: (sprite) => {
                 if (!cfg.enableScene) return
-                return wrap("scene", sprite.value.scene)
+                return wrap("scene", un(sprite).scene)
             },
             renderScene: async (render, scene, param) => {
                 if (!cfg.enableScene) return
-                const rend = new render(scene.value, param.value)
+                const rend = new un(render)(un(scene), un(param))
                 await rend.render()
             }
         }
@@ -22,36 +25,35 @@ const SceneSJPP = class {
             scene: class {
                 constructor (data) {
                     if (!cfg.enableScene) return
-                    this.data = {
-                        sprites: data.value.sprites || []
-                    }
+                    const d = un(data)
+                    this.sprites = (d !== null && typeof d === "object" && Array.isArray(d.sprites)) ? d.sprites : []
                 }
             },
             sprite: class {
                 constructor (scene, name, code) {
                     if (!cfg.enableScene) return
-                    scene.data.sprites.push(this)
-                    this.scene = scene.value
-                    this.name = name.value
-                    this.code = code.value
-                    this.data = {
-                        position: { x: 0, y: 0 }
+                    if (scene !== null && typeof scene === "object" && Array.isArray(scene.sprites)) {
+                        scene.sprites.push(this)
                     }
+                    this.scene = scene
+                    this.name = un(name)
+                    this.code = un(code)
+                    this.position = { x: 0, y: 0 }
                 }
 
                 goto (x, y) {
                     if (!cfg.enableScene) return
-                    this.data.position = { x: x.value, y: y.value }
+                    this.position = { x: un(x), y: un(y) }
                 }
 
                 x () {
                     if (!cfg.enableScene) return
-                    return wrap("num", this.data.position.x)
+                    return wrap("num", this.position.x)
                 }
 
                 y () {
                     if (!cfg.enableScene) return
-                    return wrap("num", this.data.position.y)
+                    return wrap("num", this.position.y)
                 }
             }
         }
