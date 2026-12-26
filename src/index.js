@@ -158,8 +158,8 @@ class compiler {
             return (
                 `(() => { ` +
                 `const __owner = __varOwner(${this.scope}, ${name}); ` +
-                `if (__owner === undefined) throw new Error("NameError: variable ${valueToken.name} is not defined"); ` +
-                `if (__owner.constat === true) throw new Error("ConstError: cannot assign to constant ${valueToken.name}"); ` +
+                `if (__owner === undefined) throwNameError(${name}); ` +
+                `if (__owner.constat === true) throw __err("ConstError", "cannot assign to constant ${valueToken.name}"); ` +
                 `__owner.value = __wrapF(__applyType(__unwrap(__owner.value) ${delta}, __owner.type), __owner.type); ` +
                 `return __owner.value; ` +
                 `})()`
