@@ -288,12 +288,15 @@ class compiler {
             if (node.target.index !== undefined) {
                 const idxExpr = this.compileValue(node.target.index)
                 return (
-                    `__idxSet(${objExpr}, ${idxExpr}, ` +
-                    `__arith(${op}, __idx(${objExpr}, ${idxExpr}), ${valExpr}));\n`
+                    `(() => { const __t = ${objExpr}; const __i = ${idxExpr}; ` +
+                    `__idxSet(__t, __i, __arith(${op}, __idx(__t, __i), ${valExpr})); })();\n`
                 )
             }
             const key = JSON.stringify(node.target.key)
-            return `__propSet(${objExpr}, ${key}, __arith(${op}, __prop(${objExpr}, ${key}), ${valExpr}));\n`
+            return (
+                `(() => { const __t = ${objExpr}; ` +
+                `__propSet(__t, ${key}, __arith(${op}, __prop(__t, ${key}), ${valExpr})); })();\n`
+            )
         }
 
         if (node.type === "incdec") {
