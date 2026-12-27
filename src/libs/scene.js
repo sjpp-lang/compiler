@@ -14,9 +14,13 @@ const SceneSJPP = class {
                 if (!cfg.enableScene) return
                 return wrap("scene", un(sprite).scene)
             },
-            renderScene: async (render, scene, param) => {
+            renderScene: async (scene, param) => {
                 if (!cfg.enableScene) return
-                const rend = new un(render)(un(scene), un(param))
+                const Render = cfg.sceneRender
+                if (typeof Render !== "function") {
+                    throw new Error("SceneError: sceneRender is not set in settings")
+                }
+                const rend = new Render(un(scene), un(param))
                 await rend.render()
             }
         }

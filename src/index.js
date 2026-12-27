@@ -266,6 +266,36 @@ class compiler {
             )
         }
 
+        if (node.type === "compound-assign") {
+            const op = JSON.stringify(node.op.slice(0, -1))
+            if (node.name !== undefined) {
+                const name = JSON.stringify(node.name)
+                return (
+                    `(() => { const __owner = __varOwner(${this.scope}, ${name}); ` +
+                    `if (__owner === undefined) throw new Error("NameError: variable ${node.name} is not defined"); ` +
+                    `if (__owner.constat === true) throw new Error("ConstError: cannot assign to constant ${node.name}"); ` +
+                    `const __v = __arith(${op}, __owner.value, ${this.compileValue(node.value)}); ` +
+                    `const __t = __owner.defType ?? __typeOf(__v); ` +
+                    `__owner.type = __t; __owner.value = __wrapF(__applyType(__unwrap(__v), __t), __t); })();\n`
+                )
+            }
+            if (node.target.private === true && node.target.target.type === "THIS") {
+                const key = node.target.key
+                return `this.#${key} = __arith(${op}, this.#${key}, ${this.compileValue(node.value)});\n`
+            }
+            const objExpr = this.compileValue(node.target.target)
+            const valExpr = this.compileValue(node.value)
+            if (node.target.index !== undefined) {
+                const idxExpr = this.compileValue(node.target.index)
+                return (
+                    `__idxSet(${objExpr}, ${idxExpr}, ` +
+                    `__arith(${op}, __idx(${objExpr}, ${idxExpr}), ${valExpr}));\n`
+                )
+            }
+            const key = JSON.stringify(node.target.key)
+            return `__propSet(${objExpr}, ${key}, __arith(${op}, __prop(${objExpr}, ${key}), ${valExpr}));\n`
+        }
+
         if (node.type === "incdec") {
             const name = JSON.stringify(node.name)
             const delta = node.op === "++" ? "+ 1" : "- 1"
@@ -605,9 +635,6 @@ class compiler {
     }
 
     compile (parsed) {
-        const settings = {
-            ...this.settings
-        }
         this.scopeDepth = 0
         this.jumpTargets = []
         this.labelCount = 0
@@ -931,10 +958,11 @@ classes["PrivateError"] = class {
     }
 }
 const __rawLibs = globalThis.__sjppLibs || {};
+const __sjppSettings = globalThis.__sjppSettings || {};
 const __libs = {};
 for (const name in __rawLibs) {
     const mod = __rawLibs[name]
-    __libs[name] = typeof mod === "function" ? new mod(${JSON.stringify(settings)}) : mod
+    __libs[name] = typeof mod === "function" ? new mod(__sjppSettings) : mod
 }
         `
         for (let i = 0; i < parsed.length; i++) {
@@ -946,6 +974,7 @@ for (const name in __rawLibs) {
     exec (parsed) {
         const compiled = this.compile(parsed)
         globalThis.__sjppLibs = sysLib
+        globalThis.__sjppSettings = this.settings
         new Function(compiled)()
     }
 }
