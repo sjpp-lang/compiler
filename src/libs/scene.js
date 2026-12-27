@@ -1,20 +1,62 @@
-const wrap = (type, value) => {
-    return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
+import getSettings from "../util/settings.js"
+import { wrap, unWrap } from "../util/wrap.js"
+
+const SceneSJPP = class {
+    constructor (settings = {}) {
+        const cfg = getSettings(settings)
+        const disabled = () => {
+            throw new Error("SceneError: scene is disabled in settings")
+        }
+        this.functions = {
+            sceneOfSprite: (sprite) => {
+                if (!cfg.enableScene) disabled()
+                return wrap("scene", unWrap(sprite).scene)
+            },
+            renderScene: async (scene, param) => {
+                if (!cfg.enableScene) disabled()
+                const Render = cfg.sceneRender
+                if (typeof Render !== "function") {
+                    throw new Error("SceneError: sceneRender is not set in settings")
+                }
+                const rend = new Render(unWrap(scene), unWrap(param))
+                await rend.render()
+            }
+        }
+        this.classes = {
+            scene: class {
+                constructor (data) {
+                    if (!cfg.enableScene) disabled()
+                    const d = unWrap(data)
+                    this.sprites = (d !== null && typeof d === "object" && Array.isArray(d.sprites)) ? d.sprites : []
+                }
+            },
+            sprite: class {
+                constructor (scene, name, code) {
+                    if (!cfg.enableScene) disabled()
+                    if (scene !== null && typeof scene === "object" && Array.isArray(scene.sprites)) {
+                        scene.sprites.push(this)
+                    }
+                    this.scene = scene
+                    this.name = unWrap(name)
+                    this.code = unWrap(code)
+                    this.position = { x: 0, y: 0 }
+                }
+
+                goto (x, y) {
+                    this.position = { x: unWrap(x), y: unWrap(y) }
+                }
+
+                x () {
+                    return wrap("num", this.position.x)
+                }
+
+                y () {
+                    return wrap("num", this.position.y)
+                }
+            }
+        }
+        this.exports = {}
+    }
 }
 
-const unWrap = (v) => (v !== null && typeof v === "object" && v.__sjpp === true) ? unWrap(v.value) : v
-
-const wrapRaw = (i) => {
-    if (i !== null && typeof i === "object" && i.__sjpp === true) return i
-    if (Array.isArray(i)) return wrap("list", i.map(wrapRaw))
-    if (i !== null && typeof i === "object") return wrap("object", i)
-    if (typeof i === "number") return wrap(Number.isInteger(i) ? "int" : "num", i)
-    if (typeof i === "boolean") return wrap("bool", i)
-    return wrap("str", String(i ?? null))
-}
-
-export {
-    wrap,
-    unWrap,
-    wrapRaw
-}
+export default SceneSJPP
