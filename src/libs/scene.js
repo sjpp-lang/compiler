@@ -1,10 +1,5 @@
 import getSettings from "../util/settings.js"
-
-const wrap = (type, value) => {
-    return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
-}
-
-const un = (v) => (v !== null && typeof v === "object" && v.__sjpp === true) ? un(v.value) : v
+import { wrap, unWrap } from "../util/wrap.js"
 
 const SceneSJPP = class {
     constructor (settings = {}) {
@@ -15,7 +10,7 @@ const SceneSJPP = class {
         this.functions = {
             sceneOfSprite: (sprite) => {
                 if (!cfg.enableScene) disabled()
-                return wrap("scene", un(sprite).scene)
+                return wrap("scene", unWrap(sprite).scene)
             },
             renderScene: async (scene, param) => {
                 if (!cfg.enableScene) disabled()
@@ -23,7 +18,7 @@ const SceneSJPP = class {
                 if (typeof Render !== "function") {
                     throw new Error("SceneError: sceneRender is not set in settings")
                 }
-                const rend = new Render(un(scene), un(param))
+                const rend = new Render(unWrap(scene), unWrap(param))
                 await rend.render()
             }
         }
@@ -31,7 +26,7 @@ const SceneSJPP = class {
             scene: class {
                 constructor (data) {
                     if (!cfg.enableScene) disabled()
-                    const d = un(data)
+                    const d = unWrap(data)
                     this.sprites = (d !== null && typeof d === "object" && Array.isArray(d.sprites)) ? d.sprites : []
                 }
             },
@@ -42,13 +37,13 @@ const SceneSJPP = class {
                         scene.sprites.push(this)
                     }
                     this.scene = scene
-                    this.name = un(name)
-                    this.code = un(code)
+                    this.name = unWrap(name)
+                    this.code = unWrap(code)
                     this.position = { x: 0, y: 0 }
                 }
 
                 goto (x, y) {
-                    this.position = { x: un(x), y: un(y) }
+                    this.position = { x: unWrap(x), y: unWrap(y) }
                 }
 
                 x () {

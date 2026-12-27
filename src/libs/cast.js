@@ -1,4 +1,5 @@
 import getSettings from "../util/settings.js"
+import { wrap, wrapRaw } from "../util/wrap.js"
 
 const clampBits = (n, b) => {
     const num = Number(n)
@@ -12,19 +13,6 @@ const clampBits = (n, b) => {
 const castToStrx = (value, bits) => {
     const bytes = new TextEncoder().encode(String(value))
     return new TextDecoder().decode(bytes.slice(0, bits / 8))
-}
-
-const wrap = (type, value) => {
-    return { __sjpp: true, type: type, value: value, defType: null, createdAt: new Date(), constat: null }
-}
-
-const wrapRaw = (i) => {
-    if (i !== null && typeof i === "object" && i.__sjpp === true) return i
-    if (Array.isArray(i)) return wrap("list", i.map(wrapRaw))
-    if (i !== null && typeof i === "object") return wrap("object", i)
-    if (typeof i === "number") return wrap(Number.isInteger(i) ? "int" : "num", i)
-    if (typeof i === "boolean") return wrap("bool", i)
-    return wrap("str", String(i ?? null))
 }
 
 const CastSJPP = class {
