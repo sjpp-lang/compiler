@@ -18,6 +18,9 @@ const ConsoleSJPP = class {
                 if (!cfg.enableConsole) return
                 if (cfg.customConsole) return cfg.customConsole.error(...l)
                 console.error(...l)
+            },
+            "clear": () => {
+                console.clear()
             }
         }
         this.exports = {
