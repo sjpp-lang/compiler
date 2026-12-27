@@ -136,6 +136,13 @@ class compiler {
         }
         if (valueToken.type === "VARIABLE") {
             const name = JSON.stringify(valueToken.value)
+            if (valueToken.value === "keys") {
+                return (
+                    `(() => { const h = __varOwner(${this.scope}, ${name}); ` +
+                    `if (h !== undefined) return { __sjpp: true, type: h.type, value: h.value.value, defType: h.defType, createdAt: h.createdAt, constat: h.constat }; ` +
+                    `return __keysSnapshot(); })()`
+                )
+            }
             return (
                 `(() => { const h = __varOwner(${this.scope}, ${name}); ` +
                 `if (h === undefined) throwNameError(${name}); ` +
@@ -962,6 +969,18 @@ classes["PrivateError"] = class {
 }
 const __rawLibs = globalThis.__sjppLibs || {};
 const __sjppSettings = globalThis.__sjppSettings || {};
+const __keysState = (__sjppSettings !== null && typeof __sjppSettings === "object" && __sjppSettings.keys !== null && typeof __sjppSettings.keys === "object") ? __sjppSettings.keys : {};
+const __keysSnapshot = () => {
+    const o = Object.create(null);
+    o.up = __wrapF(Boolean(__keysState.up), "bool");
+    o.down = __wrapF(Boolean(__keysState.down), "bool");
+    o.left = __wrapF(Boolean(__keysState.left), "bool");
+    o.right = __wrapF(Boolean(__keysState.right), "bool");
+    for (const k in __keysState) {
+        if (!(k in o)) o[k] = __wrapF(Boolean(__keysState[k]), "bool");
+    }
+    return __wrapF(o, "object");
+};
 const __libs = {};
 for (const name in __rawLibs) {
     const mod = __rawLibs[name]
