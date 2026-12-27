@@ -53,6 +53,7 @@ class compiler {
         this.labelCount = 0
         this.libFuncs = new Set()
         this.libClasses = new Set()
+        this.awaitable = true
     }
 
     get scope () {
@@ -349,6 +350,14 @@ class compiler {
             return `__call(${callee}, [${args}]);\n`
         }
 
+        if (node.type === "wait") {
+            const msCode = this.compileValue(node.ms)
+            if (this.awaitable) {
+                return `await __wait(__unwrap(${msCode}));\n`
+            }
+            throw new Error(`CompilerError: "wait" is not allowed inside functions, constructors or class methods (only at top level, in loops and event handlers)`)
+        }
+
         if (node.type === "throw") {
             return `throw __unwrap(${this.compileValue(node.value)});\n`
         }
@@ -374,6 +383,7 @@ class compiler {
             const parentScope = this.scope
             this.scopeDepth++
             const savedTargets = this.jumpTargets
+            const savedAwait = this.awaitable
             this.jumpTargets = []
             const scopeName = `__sjppScope${this.scopeDepth}`
             const body = node.body
@@ -381,9 +391,10 @@ class compiler {
                 .join("")
             this.scopeDepth--
             this.jumpTargets = savedTargets
+            this.awaitable = savedAwait
             return (
                 `events[${eventName}] = events[${eventName}] || [];\n` +
-                `events[${eventName}].push(() => {\n` +
+                `events[${eventName}].push(async () => {\n` +
                 `const ${scopeName} = Object.create(${parentScope});\n` +
                 `${body}});\n`
             )
@@ -411,11 +422,14 @@ class compiler {
             const globalParent = this.scope
             this.scopeDepth++
             const savedTargets = this.jumpTargets
+            const savedAwait = this.awaitable
             this.jumpTargets = []
             const scopeName = `__sjppScope${this.scopeDepth}`
             const makeParams = (params) => params
                 .map((p, idx) => `const __pw${idx} = __wrapIf(args[${idx}]); ${scopeName}[${JSON.stringify(p)}] = { type: __typeOf(__pw${idx}), defType: __typeOf(__pw${idx}), value: __pw${idx}, createdAt: new Date(Date.now()), constat: false };`)
                 .join("\n")
+            // поля и конструктор синхронные
+            this.awaitable = false
             const fieldsCode = node.privateFields
                 .map(f => f.init !== null ? `#${f.name} = ${this.compileValue(f.init)};` : `#${f.name};`)
                 .join("\n")
@@ -432,6 +446,7 @@ class compiler {
                 .join("")
             this.scopeDepth--
             this.jumpTargets = savedTargets
+            this.awaitable = savedAwait
             return (
                 `classes[${JSON.stringify(node.name)}] = class {\n` +
                 `constructor(...args) {\n` +
@@ -482,7 +497,8 @@ class compiler {
             const actionCode = node.action.map(stmt => this.compileStatement(stmt)).join("")
             this.jumpTargets.pop()
             const condLine = node.cond === null ? "" : `if (!__unwrap(${this.compileValue(node.cond)})) break;\n`
-            return `${initCode}${brkLabel}: for (;;) {\n${condLine}${contLabel}: {\n${bodyCode}}\n${actionCode}}\n`
+            const tick = this.awaitable ? "await __tick();\n" : ""
+            return `${initCode}${brkLabel}: for (;;) {\n${condLine}${contLabel}: {\n${bodyCode}}\n${tick}${actionCode}}\n`
         }
 
         if (node.type === "while") {
@@ -490,7 +506,8 @@ class compiler {
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
             this.jumpTargets.pop()
             const condExpr = node.cond === null ? "true" : `__unwrap(${this.compileValue(node.cond)})`
-            return `while (${condExpr}) {\n${bodyCode}}\n`
+            const tick = this.awaitable ? "await __tick();\n" : ""
+            return `while (${condExpr}) {\n${bodyCode}${tick}}\n`
         }
 
         if (node.type === "repeat") {
@@ -498,6 +515,13 @@ class compiler {
             this.jumpTargets.push({ kind: "loop", break: "plain", continue: "plain" })
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
             this.jumpTargets.pop()
+            if (this.awaitable) {
+                return (
+                    `await (async () => { const __n = Math.trunc(Number(__unwrap(${timesCode}))); ` +
+                    `if (Number.isNaN(__n)) throw __err("TypeError", "repeat expects a number"); ` +
+                    `for (let __i = 0; __i < __n; __i++) { ${bodyCode} await __tick(); } })();\n`
+                )
+            }
             return (
                 `(() => { const __n = Math.trunc(Number(__unwrap(${timesCode}))); ` +
                 `if (Number.isNaN(__n)) throw __err("TypeError", "repeat expects a number"); ` +
@@ -522,7 +546,8 @@ class compiler {
             }
             const branches = buildBranch(0)
             this.jumpTargets.pop()
-            return `(() => { const __sv = __unwrap(${valueCode}); ${swLabel}: { ${branches}} })();\n`
+            const open = this.awaitable ? "await (async () => { " : "(() => { "
+            return `${open}const __sv = __unwrap(${valueCode}); ${swLabel}: { ${branches}} })();\n`
         }
 
         if (node.type === "foreach") {
@@ -534,6 +559,17 @@ class compiler {
             const bodyCode = node.body.map(stmt => this.compileStatement(stmt)).join("")
             this.jumpTargets.pop()
             this.scopeDepth--
+            if (this.awaitable) {
+                return (
+                    `await (async () => { const __items = __unwrap(${itemsCode}); ` +
+                    `if (!Array.isArray(__items) && typeof __items !== "string") throw __err("TypeError", "foreach expects a list or str"); ` +
+                    `for (const __item of __items) { ` +
+                    `const __wItem = __wrapIf(__item); ` +
+                    `const ${scopeName} = Object.create(${parentScope}); ` +
+                    `${scopeName}[${JSON.stringify(node.name)}] = { type: __typeOf(__wItem), defType: __typeOf(__wItem), value: __wItem, createdAt: new Date(Date.now()), constat: false }; ` +
+                    `${bodyCode} await __tick(); } })();\n`
+                )
+            }
             return (
                 `(() => { const __items = __unwrap(${itemsCode}); ` +
                 `if (!Array.isArray(__items) && typeof __items !== "string") throw __err("TypeError", "foreach expects a list or str"); ` +
@@ -565,7 +601,9 @@ class compiler {
             const parentScope = this.scope
             this.scopeDepth++
             const savedTargets = this.jumpTargets
+            const savedAwait = this.awaitable
             this.jumpTargets = []
+            this.awaitable = false
             const scopeName = `__sjppScope${this.scopeDepth}`
             const paramsCode = node.params
                 .map((p, idx) => `const __pw${idx} = __wrapIf(args[${idx}]); ${scopeName}[${JSON.stringify(p)}] = { type: __typeOf(__pw${idx}), defType: __typeOf(__pw${idx}), value: __pw${idx}, createdAt: new Date(Date.now()), constat: false };`)
@@ -575,6 +613,7 @@ class compiler {
                 .join("")
             this.scopeDepth--
             this.jumpTargets = savedTargets
+            this.awaitable = savedAwait
             return `functions[${JSON.stringify(node.name)}] = (...args) => {\nconst ${scopeName} = Object.create(${parentScope});\n${paramsCode ? paramsCode + "\n" : ""}${body}};\n`
         }
 
@@ -648,8 +687,9 @@ class compiler {
         this.scopeDepth = 0
         this.jumpTargets = []
         this.labelCount = 0
+        this.awaitable = true
         this.collectLibCalls(parsed)
-        let result = `
+        let result = `(async () => {
 /* Compiled with SJP++ Compiler
 SJP++ is new programming language. */
 const __BITS = { int4: 4, int8: 8, int16: 16, int24: 24, int32: 32, int40: 40, int48: 48, int56: 56, int64: 64, num4: 4, num8: 8, num16: 16, num24: 24, num32: 32, num40: 40, num48: 48, num56: 56, num64: 64 };
@@ -981,23 +1021,42 @@ const __keysSnapshot = () => {
     }
     return __wrapF(o, "object");
 };
+const __frameMs = (typeof __sjppSettings.frameMs === "number" && __sjppSettings.frameMs >= 0) ? __sjppSettings.frameMs : 16;
+const __stopped = () => (typeof __sjppSettings.shouldStop === "function" && __sjppSettings.shouldStop() === true);
+const __tick = async () => {
+    if (__stopped()) throw __err("StopError", "execution stopped");
+    await new Promise((resolve) => setTimeout(resolve, __frameMs));
+    if (__stopped()) throw __err("StopError", "execution stopped");
+};
+const __wait = async (ms) => {
+    let left = Math.trunc(Number(ms));
+    if (Number.isNaN(left)) throw __err("TypeError", "wait expects a number of milliseconds");
+    if (left < 0) left = 0;
+    while (left > 0) {
+        const step = Math.min(left, __frameMs);
+        await new Promise((resolve) => setTimeout(resolve, step));
+        if (__stopped()) throw __err("StopError", "execution stopped");
+        left -= step;
+    }
+};
 const __libs = {};
 for (const name in __rawLibs) {
     const mod = __rawLibs[name]
     __libs[name] = typeof mod === "function" ? new mod(__sjppSettings) : mod
 }
-        `
+`
         for (let i = 0; i < parsed.length; i++) {
             result += this.compileStatement(parsed[i])
         }
+        result += `\n})()`
         return result
     }
 
-    exec (parsed) {
+    async exec (parsed) {
         const compiled = this.compile(parsed)
         globalThis.__sjppLibs = sysLib
         globalThis.__sjppSettings = this.settings
-        new Function(compiled)()
+        await new Function(compiled)()
     }
 }
 
