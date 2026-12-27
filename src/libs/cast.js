@@ -19,6 +19,7 @@ const wrap = (type, value) => {
 }
 
 const wrapRaw = (i) => {
+    if (i !== null && typeof i === "object" && i.__sjpp === true) return i
     if (Array.isArray(i)) return wrap("list", i.map(wrapRaw))
     if (i !== null && typeof i === "object") return wrap("object", i)
     if (typeof i === "number") return wrap(Number.isInteger(i) ? "int" : "num", i)

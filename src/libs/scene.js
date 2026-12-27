@@ -9,13 +9,16 @@ const un = (v) => (v !== null && typeof v === "object" && v.__sjpp === true) ? u
 const SceneSJPP = class {
     constructor (settings = {}) {
         const cfg = getSettings(settings)
+        const disabled = () => {
+            throw new Error("SceneError: scene is disabled in settings")
+        }
         this.functions = {
             sceneOfSprite: (sprite) => {
-                if (!cfg.enableScene) return
+                if (!cfg.enableScene) disabled()
                 return wrap("scene", un(sprite).scene)
             },
             renderScene: async (scene, param) => {
-                if (!cfg.enableScene) return
+                if (!cfg.enableScene) disabled()
                 const Render = cfg.sceneRender
                 if (typeof Render !== "function") {
                     throw new Error("SceneError: sceneRender is not set in settings")
@@ -27,14 +30,14 @@ const SceneSJPP = class {
         this.classes = {
             scene: class {
                 constructor (data) {
-                    if (!cfg.enableScene) return
+                    if (!cfg.enableScene) disabled()
                     const d = un(data)
                     this.sprites = (d !== null && typeof d === "object" && Array.isArray(d.sprites)) ? d.sprites : []
                 }
             },
             sprite: class {
                 constructor (scene, name, code) {
-                    if (!cfg.enableScene) return
+                    if (!cfg.enableScene) disabled()
                     if (scene !== null && typeof scene === "object" && Array.isArray(scene.sprites)) {
                         scene.sprites.push(this)
                     }
@@ -45,17 +48,14 @@ const SceneSJPP = class {
                 }
 
                 goto (x, y) {
-                    if (!cfg.enableScene) return
                     this.position = { x: un(x), y: un(y) }
                 }
 
                 x () {
-                    if (!cfg.enableScene) return
                     return wrap("num", this.position.x)
                 }
 
                 y () {
-                    if (!cfg.enableScene) return
                     return wrap("num", this.position.y)
                 }
             }

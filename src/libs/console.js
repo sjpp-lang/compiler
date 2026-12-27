@@ -21,14 +21,15 @@ const ConsoleSJPP = class {
             }
         }
         this.exports = {
-            write: (msg) => {
-                if (!cfg.enableConsole) return msg
+            write: (...l) => {
+                const first = l[0]
+                if (!cfg.enableConsole) return first
                 if (cfg.customConsole) {
-                    if (typeof cfg.customConsole.log === "function") return cfg.customConsole.log(msg)
-                    return msg
+                    if (typeof cfg.customConsole.log === "function") return cfg.customConsole.log(...l)
+                    return first
                 }
-                console.log(msg)
-                return msg
+                console.log(...l)
+                return first
             }
         }
     }
