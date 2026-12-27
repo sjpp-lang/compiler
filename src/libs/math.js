@@ -5,7 +5,13 @@ const MathSJPP = class {
         this.functions = {
             random: () => {
                 return wrap("num", Math.random())
-            }
+            },
+            min: (a, b) => {
+                return wrap("num", Math.min(unWrap(a), unWrap(b)))
+            },
+            max: (a, b) => {
+                return wrap("num", Math.max(unWrap(a), unWrap(b)))
+            },
         }
         this.exports = {
             default: {
